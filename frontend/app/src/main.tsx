@@ -17,6 +17,9 @@ import { Ask } from './pages/Ask';
 import { Changes } from './pages/Changes';
 import { Gaps } from './pages/Gaps';
 import { Audit } from './pages/Audit';
+import { Assessments } from './pages/Assessments';
+import { AssessmentNew } from './pages/AssessmentNew';
+import { Review } from './pages/Review';
 
 function App() {
   const { session } = useSession();
@@ -25,11 +28,20 @@ function App() {
     <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
-        <Route path="ask" element={<Ask />} />
-        <Route path="library" element={<Library />} />
-        <Route path="changes" element={<Changes />} />
-        <Route path="gaps" element={<Gaps />} />
+        <Route path="assessments" element={<Assessments />} />
+        <Route path="assessments/new" element={<AssessmentNew />} />
+        <Route path="assessments/workflow/changes" element={<Changes />} />
+        <Route path="assessments/workflow/gaps" element={<Gaps />} />
+        <Route path="library/regulatory" element={<Library defaultScope="regulatory" />} />
+        <Route path="library/policies" element={<Library defaultScope="internal" />} />
+        <Route path="research" element={<Ask />} />
+        <Route path="review" element={<Review />} />
         <Route path="audit" element={<Audit />} />
+        {/* Legacy paths */}
+        <Route path="ask" element={<Navigate to="/research" replace />} />
+        <Route path="changes" element={<Navigate to="/assessments/workflow/changes" replace />} />
+        <Route path="gaps" element={<Navigate to="/assessments/workflow/gaps" replace />} />
+        <Route path="library" element={<Navigate to="/library/regulatory" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

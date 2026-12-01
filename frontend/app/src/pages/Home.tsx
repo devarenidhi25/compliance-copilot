@@ -91,7 +91,11 @@ export function Home() {
     <>
       <DemoNotice />
       <section className="hero" aria-labelledby="hello">
+        <span className="label">Compliance overview</span>
         <h1 id="hello">What do you need to check, {session.name.split(' ')[0]}?</h1>
+        <p className="lede muted" style={{ maxWidth: '52ch', marginTop: 4 }}>
+          Monitor regulatory changes, assess policy impact, and manage compliance reviews—with evidence checked against source pages.
+        </p>
         <form className="askbar large" onSubmit={submit}>
           <label htmlFor="home-q" className="visually-hidden">Ask about a regulation</label>
           <input id="home-q" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about RBI or SEBI regulation…" maxLength={4000} />
@@ -117,7 +121,7 @@ export function Home() {
       {recent.data?.answer?.result && <LastAnswer entry={recent.data.answer} />}
 
       <section aria-label="Tools" className="tiles">
-        <Link to="/gaps" className="tile">
+        <Link to="/assessments/workflow/gaps" className="tile">
           <strong className="name">Gap analysis</strong>
           <span className="desc">Check a policy against a regulation and see what to fix first.</span>
           <span className="fact">
@@ -126,7 +130,7 @@ export function Home() {
               : 'No policy checked yet'}
           </span>
         </Link>
-        <Link to="/changes" className="tile">
+        <Link to="/assessments/workflow/changes" className="tile">
           <strong className="name">Change detection</strong>
           <span className="desc">See exactly what was added, removed or reworded between two versions.</span>
           <span className="fact">
@@ -135,7 +139,7 @@ export function Home() {
               : 'Upload a second version of a regulation to compare'}
           </span>
         </Link>
-        <Link to="/library" className="tile">
+        <Link to="/library/regulatory" className="tile">
           <strong className="name">Library</strong>
           <span className="desc">Circulars and your internal policies, with every version kept.</span>
           <span className="fact">

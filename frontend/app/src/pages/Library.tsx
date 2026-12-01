@@ -214,7 +214,7 @@ function FamilyRow({ family, expanded, onToggle }: { family: Family; expanded: b
             </tbody>
           </table></div>
           {family.versions.length > 1 && family.kind === 'regulatory' && (
-            <div style={{ marginTop: 10 }}><Link className="button small" to={`/changes?family=${family.id}`}>Compare versions</Link></div>
+            <div style={{ marginTop: 10 }}><Link className="button small" to={`/assessments/workflow/changes?family=${family.id}`}>Compare versions</Link></div>
           )}
         </div>
       )}
@@ -222,9 +222,9 @@ function FamilyRow({ family, expanded, onToggle }: { family: Family; expanded: b
   );
 }
 
-export function Library() {
+export function Library({ defaultScope = 'all' }: { defaultScope?: Scope }) {
   const { families, loading, error, reload } = useLibrary();
-  const [scope, setScope] = useState<Scope>('all');
+  const [scope, setScope] = useState<Scope>(defaultScope);
   const [query, setQuery] = useState('');
   const [uploading, setUploading] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -235,19 +235,30 @@ export function Library() {
 
   return (
     <>
-      <PageHead title="Library" intro="Regulations and your internal policies, with every version kept. Documents must be indexed before they can be used for answers."
-        actions={<button className="button primary" onClick={() => setUploading(true)}>Upload document</button>} />
+      <PageHead
+        title={defaultScope === 'regulatory' ? 'Regulatory library' : defaultScope === 'internal' ? 'Internal policy library' : 'Library'}
+        intro={
+          defaultScope === 'regulatory'
+            ? 'Official regulatory sources and versions. Index documents before using them in impact assessments or research.'
+            : defaultScope === 'internal'
+              ? 'Organization policies and SOPs used as evidence in policy impact checks.'
+              : 'Regulations and your internal policies, with every version kept. Documents must be indexed before they can be used for answers.'
+        }
+        actions={<button className="button primary" onClick={() => setUploading(true)}>Upload document</button>}
+      />
       <DemoNotice />
       <IndexBanner />
       {message && <div className="notice info" style={{ marginBottom: 16 }}>{message}</div>}
       {error && <ErrorNote>{error}</ErrorNote>}
       <section>
         <div className="row" style={{ marginBottom: 8 }}>
-          <div className="segmented" role="group" aria-label="Show">
-            {(['all', 'regulatory', 'internal'] as Scope[]).map((s) => (
-              <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>{s === 'all' ? 'All' : s === 'regulatory' ? 'Regulations' : 'Internal policies'}</button>
-            ))}
-          </div>
+          {defaultScope === 'all' && (
+            <div className="segmented" role="group" aria-label="Show">
+              {(['all', 'regulatory', 'internal'] as Scope[]).map((s) => (
+                <button key={s} aria-pressed={scope === s} onClick={() => setScope(s)}>{s === 'all' ? 'All' : s === 'regulatory' ? 'Regulations' : 'Internal policies'}</button>
+              ))}
+            </div>
+          )}
           <input className="input grow" style={{ maxWidth: 360 }} placeholder="Search by title" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search by title" />
         </div>
         {loading && !families.length && <p className="muted">Loading the library…</p>}
