@@ -264,6 +264,38 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-top: 1px solid var(--line);
 }
 
+/* ---------- review and actions ---------- */
+.review-card-grid { display: grid; gap: 16px; }
+.review-card {
+  padding: 18px 20px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+}
+.review-card-priority { border-color: color-mix(in srgb, var(--bad) 35%, var(--app-border)); }
+.review-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.review-preview-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.review-preview-list li {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--paper);
+  border-radius: 6px;
+}
+
 @media (max-width: 900px) {
   .research-layout { grid-template-columns: minmax(0, 1fr); }
 }

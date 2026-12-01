@@ -187,7 +187,10 @@ export function Home() {
                   <strong>{entry.task === 'gap_analysis' ? 'Policy impact finding' : 'Checklist'}</strong>
                   <span className="label">{entry.question}</span>
                 </div>
-                <Link className="link" to={`/audit?open=${entry.id}`}>Review evidence</Link>
+                <div className="overview-list-meta">
+                  <Link className="link" to="/review">Review queue</Link>
+                  <Link className="link" to={`/assessments/${entry.id}`}>Workspace</Link>
+                </div>
               </li>
             ))}
           </ul>
