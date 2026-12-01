@@ -1,14 +1,14 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLibrary } from '../context';
 import { rememberJob, useLoad } from '../hooks';
 import { api, type AuditEntry } from '../lib/api';
-import { markPhrases } from '../lib/quote';
-import { formatDateTime, versionName } from '../lib/library';
+import { formatDate, formatDateTime, title, versionName } from '../lib/library';
 import { useSignedIn } from '../session';
 import { ErrorNote } from '../components/ui';
 import { DemoNotice } from '../components/DemoNotice';
-import { mergeAuditEntries, realDocIds } from '../lib/demo';
+import { isDemoAuditId, isDemoId, mergeAuditEntries, realDocIds } from '../lib/demo';
+import { StatCard } from '../components/overview/StatCard';
 import { defaultRegulations } from './Ask';
 
 const EXAMPLES = [
@@ -17,56 +17,50 @@ const EXAMPLES = [
   'What must happen when a statutory auditor resigns?',
 ];
 
-/** The latest finished entries of each kind, with full results for the two the page shows. */
-async function loadRecent() {
-  const { entries } = await api.audit(40);
-  const done = mergeAuditEntries(entries).filter((e) => e.status === 'completed');
-  const lastAnswer = done.find((e) => e.task === 'qa');
-  const lastGap = done.find((e) => e.task === 'gap_analysis');
-  const { getDemoAuditEntry, isDemoAuditId } = await import('../lib/demo');
-  const [answer, gap] = await Promise.all([
-    lastAnswer ? (isDemoAuditId(lastAnswer.id) ? getDemoAuditEntry(lastAnswer.id) : api.auditEntry(lastAnswer.id)) : null,
-    lastGap ? (isDemoAuditId(lastGap.id) ? getDemoAuditEntry(lastGap.id) : api.auditEntry(lastGap.id)) : null,
-  ]);
-  return { answer, gap };
+const ASSESSMENT_TASKS = new Set(['gap_analysis', 'comparison', 'checklist']);
+
+async function loadOverviewAudit() {
+  const { entries } = await api.audit(60);
+  return mergeAuditEntries(entries);
 }
 
-function LastAnswer({ entry }: { entry: AuditEntry }) {
-  const result = entry.result!;
-  const text = result.focus?.answer ?? result.items[0]?.statement;
-  if (!text) return null;
-  return (
-    <section aria-labelledby="last" className="stack" style={{ gap: 12 }}>
-      <h2 id="last" className="label">Your last answer · {formatDateTime(entry.created_at)}</h2>
-      <Link to={`/audit?open=${entry.id}`} className="last-answer">
-        <span className="q">{entry.question}</span>
-        <span className="a">{markPhrases(text, result.focus?.highlights ?? []).map((p, i) => (p.marked ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}</span>
-        <span className="go">OPEN ANSWER</span>
-      </Link>
-    </section>
-  );
+function workspaceEntries(entries: AuditEntry[]) {
+  return entries.filter((e) => !isDemoAuditId(e.id));
 }
 
 export function Home() {
   const session = useSignedIn();
   const navigate = useNavigate();
   const { library, families } = useLibrary();
-  const recent = useLoad(loadRecent);
+  const audit = useLoad(loadOverviewAudit);
   const [question, setQuestion] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const documents = library?.documents ?? [];
-  const ready = documents.filter((d) => d.indexed);
-  const waiting = documents.length - ready.length;
-  const pages = ready.reduce((sum, d) => sum + d.page_count, 0);
-  const comparable = families.find((f) => f.kind === 'regulatory' && f.versions.length > 1);
-  const gapSummary = recent.data?.gap?.result?.gap_summary;
+  const allDocuments = library?.documents ?? [];
+  const realDocuments = useMemo(() => allDocuments.filter((d) => !isDemoId(d.id)), [allDocuments]);
+  const regulatory = realDocuments.filter((d) => d.kind === 'regulatory');
+  const policies = realDocuments.filter((d) => d.kind === 'internal');
+  const indexedRegulatory = regulatory.filter((d) => d.indexed);
+  const indexedPolicies = policies.filter((d) => d.indexed);
+
+  const entries = audit.data ?? [];
+  const workspace = workspaceEntries(entries);
+  const assessments = workspace.filter((e) => ASSESSMENT_TASKS.has(e.task));
+  const activeAssessments = workspace.filter((e) => ASSESSMENT_TASKS.has(e.task) && (e.status === 'queued' || e.status === 'failed'));
+  const reviewQueue = workspace.filter((e) => e.status === 'completed' && (e.task === 'gap_analysis' || e.task === 'checklist'));
+
+  const regulatoryFamilies = useMemo(
+    () => [...families.filter((f) => f.kind === 'regulatory')].sort((a, b) => b.latest.uploaded_at.localeCompare(a.latest.uploaded_at)).slice(0, 6),
+    [families],
+  );
+
   const scope = defaultRegulations(families);
   const liveScope = realDocIds(scope);
+  const comparable = families.find((f) => f.kind === 'regulatory' && f.versions.length > 1 && !f.versions.every((v) => isDemoId(v.id)));
+  const lastGap = workspace.find((e) => e.task === 'gap_analysis' && e.status === 'completed');
 
   const ask = async (text: string) => {
-    const liveScope = realDocIds(scope);
     if (!text.trim() || !liveScope.length) {
       if (text.trim() && scope.length) setError('Sample documents are preview-only. Upload and index your own regulations in the Library to ask live questions.');
       return;
@@ -76,77 +70,191 @@ export function Home() {
     try {
       const job = await api.startJob('qa', text.trim(), liveScope);
       rememberJob('ask', job.id);
-      navigate('/ask');
+      navigate('/research');
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : String(exc));
       setBusy(false);
     }
   };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void ask(question);
-  };
+
+  const today = new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   return (
     <>
+      <header className="overview-hero stack" style={{ gap: 12 }}>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
+          <div className="stack" style={{ gap: 6 }}>
+            <span className="label">Workspace</span>
+            <h1 id="hello">Compliance overview</h1>
+            <p className="lede muted" style={{ maxWidth: '58ch' }}>
+              Monitor regulatory changes, assess policy impact, and manage compliance reviews.
+            </p>
+            <p className="small-text muted">{session.organization} · {today}</p>
+          </div>
+          <div className="row overview-actions">
+            <Link className="button primary" to="/assessments/new">New impact assessment</Link>
+            <Link className="button" to="/library/regulatory">Add regulatory document</Link>
+            <Link className="button" to="/library/policies">Add internal policy</Link>
+            <Link className="button" to="/research">Research regulation</Link>
+          </div>
+        </div>
+      </header>
+
       <DemoNotice />
-      <section className="hero" aria-labelledby="hello">
-        <span className="label">Compliance overview</span>
-        <h1 id="hello">What do you need to check, {session.name.split(' ')[0]}?</h1>
-        <p className="lede muted" style={{ maxWidth: '52ch', marginTop: 4 }}>
-          Monitor regulatory changes, assess policy impact, and manage compliance reviews—with evidence checked against source pages.
-        </p>
-        <form className="askbar large" onSubmit={submit}>
+
+      <section aria-label="Key metrics" className="stat-grid">
+        <StatCard label="Regulatory documents" value={regulatory.length} hint={`${indexedRegulatory.length} indexed`} />
+        <StatCard label="Internal policies" value={policies.length} hint={`${indexedPolicies.length} indexed`} />
+        <StatCard
+          label="Impact assessments"
+          value={assessments.length}
+          hint={activeAssessments.length ? `${activeAssessments.length} need attention` : 'From your audit history'}
+        />
+        <StatCard label="Findings to review" value={reviewQueue.length} hint="Completed outputs pending human review" />
+        <StatCard label="Open actions" unavailable hint="Action lifecycle not implemented yet" />
+      </section>
+
+      {library?.index.state === 'unavailable' && library.index.message && (
+        <div className="notice warn">{library.index.message}</div>
+      )}
+
+      <section className="overview-split">
+        <section className="overview-panel stack" style={{ gap: 12 }}>
+          <div className="section-head" style={{ marginBottom: 0 }}>
+            <h2 style={{ fontSize: 18 }}>Regulatory sources</h2>
+            <Link className="link" to="/library/regulatory">View all</Link>
+          </div>
+          {regulatoryFamilies.length === 0 && <p className="muted small-text">No regulatory documents in the library yet.</p>}
+          <ul className="overview-list">
+            {regulatoryFamilies.map((family) => (
+              <li key={family.id}>
+                <div className="overview-list-main">
+                  <strong>{title(family.latest)}</strong>
+                  <span className="label">
+                    {family.regulator ?? 'Regulatory'}
+                    {' · '}
+                    {versionName(family.latest)}
+                    {' · '}
+                    {formatDate(family.latest.uploaded_at)}
+                    {family.versions.some((v) => isDemoId(v.id)) && ' · Sample'}
+                  </span>
+                </div>
+                <span className="badge dashed">{family.latest.indexed ? 'Indexed' : 'Not indexed'}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="overview-panel stack" style={{ gap: 12 }}>
+          <div className="section-head" style={{ marginBottom: 0 }}>
+            <h2 style={{ fontSize: 18 }}>Assessment activity</h2>
+            <Link className="link" to="/assessments">View all</Link>
+          </div>
+          {audit.loading && <p className="muted small-text">Loading activity…</p>}
+          {!audit.loading && assessments.length === 0 && (
+            <p className="muted small-text">No impact analyses recorded yet. Start from New impact assessment.</p>
+          )}
+          <ul className="overview-list">
+            {workspace
+              .filter((e) => ASSESSMENT_TASKS.has(e.task))
+              .slice(0, 6)
+              .map((entry) => (
+                <li key={entry.id}>
+                  <div className="overview-list-main">
+                    <strong>{entry.task === 'gap_analysis' ? 'Policy impact' : entry.task === 'comparison' ? 'Version comparison' : 'Checklist'}</strong>
+                    <span className="label">{entry.question}</span>
+                  </div>
+                  <div className="overview-list-meta">
+                    <span className="badge dashed">{entry.status}</span>
+                    <Link className="link" to={`/audit?open=${entry.id}`}>Open</Link>
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </section>
+      </section>
+
+      <section className="overview-panel stack" style={{ gap: 12 }}>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <h2 style={{ fontSize: 18 }}>Attention required</h2>
+          <Link className="link" to="/review">Review queue</Link>
+        </div>
+        {reviewQueue.length === 0 ? (
+          <p className="muted small-text">No completed gap or checklist results awaiting review.</p>
+        ) : (
+          <ul className="overview-list">
+            {reviewQueue.slice(0, 5).map((entry) => (
+              <li key={entry.id}>
+                <div className="overview-list-main">
+                  <strong>{entry.task === 'gap_analysis' ? 'Policy impact finding' : 'Checklist'}</strong>
+                  <span className="label">{entry.question}</span>
+                </div>
+                <Link className="link" to={`/audit?open=${entry.id}`}>Review evidence</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {comparable && (
+          <p className="small-text">
+            Version pair ready:{' '}
+            <Link to={`/assessments/workflow/changes?family=${comparable.id}`}>{title(comparable.latest)}</Link>
+          </p>
+        )}
+        {lastGap && (
+          <p className="small-text muted">
+            Latest policy impact run: {formatDateTime(lastGap.created_at)} — see <Link to="/review">Review and actions</Link>.
+          </p>
+        )}
+      </section>
+
+      <section className="overview-panel stack" style={{ gap: 12 }}>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <h2 style={{ fontSize: 18 }}>Quick research</h2>
+          <Link className="link" to="/research">Open research</Link>
+        </div>
+        <form
+          className="askbar"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void ask(question);
+          }}
+        >
           <label htmlFor="home-q" className="visually-hidden">Ask about a regulation</label>
           <input id="home-q" value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask about RBI or SEBI regulation…" maxLength={4000} />
           <button className="button primary" type="submit" disabled={busy || !question.trim() || !liveScope.length}>{busy ? 'Asking…' : 'Ask'}</button>
         </form>
         <div className="chips">
-          <span className="label">Try</span>
           {EXAMPLES.map((example) => (
             <button key={example} type="button" className="chip" disabled={busy || !liveScope.length} onClick={() => { setQuestion(example); void ask(example); }}>{example}</button>
           ))}
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <p className="status-line">
-          <span className={`dot${liveScope.length ? '' : ' wait'}`} aria-hidden="true" />
+        <p className="status-line small-text muted">
           {liveScope.length
-            ? `Searching ${liveScope.length} indexed regulation${liveScope.length > 1 ? 's' : ''} · every answer is checked against its source page`
+            ? `${liveScope.length} indexed regulation(s) available for live answers.`
             : scope.length
-              ? 'Sample regulations are shown for preview. Upload and index your own in the Library for live answers.'
-              : 'No regulation is ready yet. Upload one in the Library and index it.'}
+              ? 'Sample regulations are preview-only until you upload and index your own.'
+              : 'Upload and index a regulation to ask live questions.'}
         </p>
       </section>
 
-      {recent.data?.answer?.result && <LastAnswer entry={recent.data.answer} />}
-
-      <section aria-label="Tools" className="tiles">
-        <Link to="/assessments/workflow/gaps" className="tile">
-          <strong className="name">Gap analysis</strong>
-          <span className="desc">Check a policy against a regulation and see what to fix first.</span>
-          <span className="fact">
-            {gapSummary
-              ? <>Last check: <mark>{gapSummary.high_risk_items} high-risk gap{gapSummary.high_risk_items === 1 ? '' : 's'}</mark>{gapSummary.score != null ? `, ${gapSummary.score}% addressed` : ''}</>
-              : 'No policy checked yet'}
-          </span>
-        </Link>
-        <Link to="/assessments/workflow/changes" className="tile">
-          <strong className="name">Change detection</strong>
-          <span className="desc">See exactly what was added, removed or reworded between two versions.</span>
-          <span className="fact">
-            {comparable
-              ? <>{comparable.latest.metadata.title.value}: <strong>{versionName(comparable.versions[1])} → {versionName(comparable.versions[0])}</strong></>
-              : 'Upload a second version of a regulation to compare'}
-          </span>
-        </Link>
-        <Link to="/library/regulatory" className="tile">
-          <strong className="name">Library</strong>
-          <span className="desc">Circulars and your internal policies, with every version kept.</span>
-          <span className="fact">
-            <strong>{ready.length} document{ready.length === 1 ? '' : 's'} ready</strong> · {pages} pages
-            {waiting > 0 && <> · {waiting} waiting to be indexed</>}
-          </span>
-        </Link>
+      <section className="overview-panel stack" style={{ gap: 12 }}>
+        <div className="section-head" style={{ marginBottom: 0 }}>
+          <h2 style={{ fontSize: 18 }}>Recent activity</h2>
+          <Link className="link" to="/audit">Audit history</Link>
+        </div>
+        <ul className="overview-list">
+          {entries.slice(0, 8).map((entry) => (
+            <li key={entry.id}>
+              <div className="overview-list-main">
+                <span className="label">{formatDateTime(entry.created_at)}</span>
+                <strong>{entry.user_name ?? 'User'} · {entry.task.replaceAll('_', ' ')}</strong>
+                <span className="small-text muted">{entry.question}</span>
+              </div>
+              <Link className="link" to={`/audit?open=${entry.id}`}>Open</Link>
+            </li>
+          ))}
+        </ul>
       </section>
     </>
   );

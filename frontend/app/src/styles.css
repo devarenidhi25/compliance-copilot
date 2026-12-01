@@ -154,6 +154,41 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .app-main { min-height: 0; overflow: auto; }
 .app-page { max-width: 1200px; }
 
+/* ---------- overview dashboard ---------- */
+.overview-hero { padding-bottom: 8px; border-bottom: 1px solid var(--app-border); }
+.overview-actions { justify-content: flex-end; gap: 8px; }
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+.stat-card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 4px;
+}
+.stat-card-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; font-family: var(--mono); }
+.stat-card-value { font-size: 28px; font-weight: 600; line-height: 1.1; color: var(--app-text); }
+.stat-card-hint { font-size: 12px; color: var(--muted); }
+.overview-split { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+.overview-panel {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+.overview-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.overview-list > li {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px;
+  padding-bottom: 10px; border-bottom: 1px solid var(--app-border);
+}
+.overview-list > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.overview-list-main { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.overview-list-meta { display: flex; align-items: center; gap: 10px; }
+
 /* ---------- legacy shell (unused) ---------- */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { border-bottom: 1px solid var(--line); background: var(--ground); }
