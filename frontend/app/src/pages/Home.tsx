@@ -11,11 +11,9 @@ import { isDemoAuditId, isDemoId, mergeAuditEntries, realDocIds } from '../lib/d
 import { StatCard } from '../components/overview/StatCard';
 import { defaultRegulations } from './Ask';
 
-const EXAMPLES = [
-  'When must a material event be disclosed to the stock exchanges?',
-  'Who must verify market rumours?',
-  'What must happen when a statutory auditor resigns?',
-];
+import { SUGGESTED_RESEARCH_QUESTIONS } from '../lib/research';
+
+const EXAMPLES = SUGGESTED_RESEARCH_QUESTIONS.slice(0, 3);
 
 const ASSESSMENT_TASKS = new Set(['gap_analysis', 'comparison', 'checklist']);
 
@@ -69,7 +67,7 @@ export function Home() {
     setError('');
     try {
       const job = await api.startJob('qa', text.trim(), liveScope);
-      rememberJob('ask', job.id);
+      rememberJob('research', job.id);
       navigate('/research');
     } catch (exc) {
       setError(exc instanceof Error ? exc.message : String(exc));

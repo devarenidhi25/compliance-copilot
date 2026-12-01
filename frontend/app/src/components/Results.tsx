@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import type { AIResult, Citation, Job, ResultItem } from '../lib/api';
 import { markPhrases, markQuote } from '../lib/quote';
 import { useLibrary, useSource } from '../context';
 import { duration, ErrorNote } from './ui';
+import { ResearchLegend } from './research/ResearchLegend';
 
 const STEPS: { stage: Job['stage']; label: string }[] = [
   { stage: 'retrieving', label: 'Finding evidence' },
@@ -146,6 +148,14 @@ export function WhereRows({ result, heading }: { result: AIResult; heading: stri
               <span className={`fig${figure ? '' : ' num'}`}>{figure ?? String(i + 1).padStart(2, '0')}</span>
               <div className="what">
                 <p className="statement">{item.statement}</p>
+                {item.interpretation?.trim() && (
+                  <p className="interpretation small-text">
+                    <span className="legend-interpretation">Interpretation</span> — {item.interpretation}
+                  </p>
+                )}
+                {!item.citations.length && (
+                  <p className="insufficient small-text muted">Insufficient evidence in the selected documents for a verified quotation.</p>
+                )}
                 {item.citations.map((citation) => <KeyQuote key={citation.chunk_id + citation.quote} citation={citation} label={i + 1} />)}
               </div>
               <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
@@ -164,23 +174,52 @@ export function WhereRows({ result, heading }: { result: AIResult; heading: stri
 }
 
 /** Answer-first: the short answer with the deciding words in lime, then where the source says so. */
-export function AnswerView({ result, label, rowsHeading = 'Where the source says so' }: { result: AIResult; label: string; rowsHeading?: string }) {
+export function AnswerView({
+  result,
+  label,
+  rowsHeading = 'Verified source quotations',
+  showLegend = false,
+  footer,
+}: {
+  result: AIResult;
+  label: string;
+  rowsHeading?: string;
+  showLegend?: boolean;
+  footer?: ReactNode;
+}) {
   const answer = result.focus?.answer;
   return (
     <div className="stack" style={{ gap: 40 }}>
+      {showLegend && <ResearchLegend />}
       <section className="answer-block" aria-label={label}>
         <span className="label">{label}</span>
         {answer ? (
-          <p className="answer-text">
-            {markPhrases(answer, result.focus?.highlights ?? []).map((part, i) => (part.marked ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>))}
-          </p>
+          <>
+            <p className="answer-text legend-synthesis">
+              {markPhrases(answer, result.focus?.highlights ?? []).map((part, i) => (part.marked ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>))}
+            </p>
+            <p className="small-text muted" style={{ marginTop: 8 }}>Synthesis from verified excerpts below — not a direct quotation.</p>
+          </>
         ) : (
           <p className="answer-text" style={{ fontSize: 24 }}>{result.items.length === 1 ? result.items[0].statement : `${result.items.length} verified statements, below.`}</p>
         )}
         <VerifiedLine result={result} />
       </section>
       <WhereRows result={result} heading={rowsHeading} />
+      {footer}
       <Details result={result} />
+    </div>
+  );
+}
+
+export function ResearchJobFooter({ job }: { job: Job }) {
+  const auditId = job.audit_id || job.result?.audit_id;
+  if (!auditId) return null;
+  return (
+    <div className="research-job-footer row" style={{ gap: 12, flexWrap: 'wrap' }}>
+      <span className="small-text muted">Saved to audit trail.</span>
+      <Link className="link" to={`/audit?open=${auditId}`}>Open audit record</Link>
+      <Link className="link" to={`/assessments/${auditId}`}>Assessment workspace</Link>
     </div>
   );
 }

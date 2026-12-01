@@ -222,6 +222,52 @@ button, input, select, textarea { font: inherit; color: inherit; }
   font-family: var(--mono); font-size: 11px; border: 1px solid currentColor;
 }
 
+/* ---------- regulatory research ---------- */
+.research-layout {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  margin-top: 8px;
+}
+.research-side-panel {
+  padding: 16px 18px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+}
+.research-suggestions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.research-suggestion { text-align: left; line-height: 1.4; }
+.research-history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.research-history-q {
+  border: 0; background: none; padding: 0; text-align: left; cursor: pointer;
+  font-size: 13.5px; color: var(--ink); line-height: 1.45;
+}
+.research-history-q:hover { text-decoration: underline; }
+.research-history-meta {
+  display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 4px;
+  font-family: var(--mono); font-size: 11px; color: var(--muted);
+}
+.research-legend {
+  padding: 12px 14px;
+  background: var(--app-primary-soft);
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+}
+.legend-verified { font-weight: 600; color: var(--good); }
+.legend-synthesis { font-weight: 600; color: var(--app-primary); }
+.legend-interpretation { font-weight: 600; color: var(--muted); }
+.interpretation { margin: 8px 0 0; color: var(--text); }
+.insufficient { margin: 8px 0 0; font-style: italic; }
+.research-job-footer {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 900px) {
+  .research-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---------- legacy shell (unused) ---------- */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { border-bottom: 1px solid var(--line); background: var(--ground); }
