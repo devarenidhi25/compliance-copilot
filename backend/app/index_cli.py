@@ -81,7 +81,10 @@ def synchronize(retrieval, rebuild=False):
                     manifest['dimensions'] = dimensions
                     collection.upsert(ids=[c['id'] for c in batch], embeddings=vectors, metadatas=[{'document_id':identifier,'scope':document['organization'] or '__regulatory__','page':c['page']} for c in batch])
             except Exception as exc:
-                raise RetrievalError('Indexing failed; corpus preserved and active manifest unchanged. Retry sync or rebuild.') from exc
+                detail = str(exc).strip() or exc.__class__.__name__
+                raise RetrievalError(
+                    f'Indexing failed; corpus preserved and active manifest unchanged. {detail} Retry sync or rebuild.'
+                ) from exc
             manifest['documents'][identifier] = digest
         if config != retrieval.config():
             raise RetrievalError('Embedding configuration changed during indexing; active manifest preserved. Retry rebuild.')

@@ -60,3 +60,17 @@ export function formatDateTime(value: string | null | undefined) {
 export function joinableFamilies(families: Family[], kind: LibraryDocument['kind'], isAdmin: boolean) {
   return families.filter((f) => f.kind === kind && (f.visibility === 'organization' || (isAdmin && kind === 'regulatory')));
 }
+
+export function libraryFamilyPath(family: Pick<Family, 'id' | 'kind'>) {
+  return family.kind === 'internal' ? `/library/policies/${family.id}` : `/library/regulatory/${family.id}`;
+}
+
+export type FamilySort = 'updated' | 'title';
+
+export function sortFamilies(families: Family[], sort: FamilySort) {
+  const list = [...families];
+  if (sort === 'title') {
+    return list.sort((a, b) => a.latest.metadata.title.value.localeCompare(b.latest.metadata.title.value));
+  }
+  return list.sort((a, b) => lastUpload(b).localeCompare(lastUpload(a)));
+}

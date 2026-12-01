@@ -2,6 +2,8 @@
 
 Numbers below come from **explicit runs** on this repository (see `evaluation/baselines/*.json` for raw JSON and `run.git_commit`). They measure **retrieval and rule compliance**, not legal accuracy or compliance certification.
 
+**Paper pack (graphs + FinBERT + metric tables):** [`paper/PAPER_METRICS.md`](paper/PAPER_METRICS.md) · PNGs in [`paper/figures/`](paper/figures/)
+
 **Last recorded:** 2026-10-31 (UTC) · **Git:** see `run.git_commit` in each baseline file · **Corpus:** SEBI LODR Master Circular ingested locally (`document_id` in retrieval baseline)
 
 ---

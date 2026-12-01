@@ -4,7 +4,8 @@ This folder holds **offline** tooling for Comnet: measuring retrieval, validatin
 citations, running RAG/CAG smoke tests, and comparing experiment configs. It does
 not run at application startup.
 
-**Recorded numbers:** [`RESULTS.md`](RESULTS.md) · raw JSON: [`baselines/`](baselines/) · refresh: `python -m evaluation.record_baselines --all`
+**Recorded numbers:** [`RESULTS.md`](RESULTS.md) · raw JSON: [`baselines/`](baselines/) · refresh: `python -m evaluation.record_baselines --all`  
+**Paper figures / FinBERT:** [`paper/PAPER_METRICS.md`](paper/PAPER_METRICS.md) · `python -m evaluation.paper.generate_figures` · `python -m evaluation.paper.finbert_probe`
 
 ## Three pillars
 

@@ -1,5 +1,4 @@
 import difflib
-import hmac
 import json
 import os
 import threading
@@ -12,6 +11,8 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from .auth import install as install_auth
+from .auth import resolve_bearer
 from .compare import diff_hunks, order_versions, page_lines, stored_pages
 from .importer import fetch_pdf
 from .index_cli import synchronize
@@ -136,14 +137,12 @@ def create_app(db_path=None):
     token_config()  # Fail at startup, not per request, on malformed token JSON.
 
     def principal(authorization: str = Header(default='')):
-        # Server-side token mapping: clients cannot choose another organization's scope.
-        org_tokens, admin_tokens = token_config()
-        token = authorization.removeprefix('Bearer ')
-        for tokens, is_admin in ((admin_tokens, True), (org_tokens, False)):
-            for org, expected in tokens.items():
-                if expected and hmac.compare_digest(token, expected):
-                    return Principal(org, is_admin)
-        raise HTTPException(401, 'Configure COPILOT_ORG_TOKENS and supply your organization bearer token')
+        token = authorization.removeprefix('Bearer ').strip()
+        resolved = resolve_bearer(token, token_config)
+        if resolved:
+            org, is_admin, _user_id = resolved
+            return Principal(org, is_admin)
+        raise HTTPException(401, 'Sign in to continue')
 
     def organization(user: Principal = Depends(principal)):
         return user.org
@@ -176,16 +175,26 @@ def create_app(db_path=None):
     def retrieval_status(org=Depends(organization)):
         return app.state.retrieval.status(org)
 
-    @app.get('/', include_in_schema=False)
-    def home():
-        # The client-facing app when it has been built; otherwise the developer console.
-        return FileResponse(APP_INDEX if APP_INDEX.exists() else FRONTEND_INDEX)
+    assets_dir = APP_INDEX.parent / 'assets'
+    if APP_INDEX.exists() and assets_dir.is_dir():
+        # Monolithic local deploy: FastAPI serves the built Vite app from frontend/app/dist.
+        @app.get('/', include_in_schema=False)
+        def home():
+            return FileResponse(APP_INDEX)
 
-    @app.get('/console', include_in_schema=False)
-    def console():
-        return FileResponse(FRONTEND_INDEX)
+        @app.get('/console', include_in_schema=False)
+        def console():
+            return FileResponse(FRONTEND_INDEX if FRONTEND_INDEX.exists() else APP_INDEX)
 
-    app.mount('/assets', StaticFiles(directory=APP_INDEX.parent / 'assets', check_dir=False), name='app-assets')
+        app.mount('/assets', StaticFiles(directory=assets_dir), name='app-assets')
+    elif FRONTEND_INDEX.exists():
+        @app.get('/', include_in_schema=False)
+        def home():
+            return FileResponse(FRONTEND_INDEX)
+
+        @app.get('/console', include_in_schema=False)
+        def console():
+            return FileResponse(FRONTEND_INDEX)
 
     @app.get('/api/documents')
     def documents(org=Depends(organization)):
@@ -278,6 +287,7 @@ def create_app(db_path=None):
         except RuntimeError as exc:
             raise HTTPException(503, str(exc)) from exc
 
+    install_auth(app)
     install_product_api(app, principal)
     return app
 

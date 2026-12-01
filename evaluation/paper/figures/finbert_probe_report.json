@@ -1,0 +1,46 @@
+{
+  "model": "ProsusAI/finbert",
+  "trained_in_this_repo": false,
+  "fine_tuned": false,
+  "role": "auxiliary_risk_sentiment",
+  "primary_generator": "Ollama GenAI (qwen3:8b) + citation validation",
+  "embedding_model": "BAAI/bge-m3",
+  "n_snippets": 4,
+  "tone_agreement_with_expected": 0.75,
+  "design_weight_in_system": 0.05,
+  "genai_design_weight": 0.35,
+  "rows": [
+    {
+      "id": "disclosure-timeline",
+      "text": "The listed entity shall disclose material events to the stock exchange within thirty minutes of the board meeting.",
+      "expected_tone": "neutral",
+      "finbert_label": "neutral",
+      "finbert_score": 0.9257,
+      "tone_match": true
+    },
+    {
+      "id": "penalty-risk",
+      "text": "Non-compliance with continuous disclosure obligations may attract regulatory action and monetary penalties.",
+      "expected_tone": "negative",
+      "finbert_label": "negative",
+      "finbert_score": 0.938,
+      "tone_match": true
+    },
+    {
+      "id": "control-strength",
+      "text": "The organization maintains strong KYC controls and timely customer due diligence before account opening.",
+      "expected_tone": "positive",
+      "finbert_label": "positive",
+      "finbert_score": 0.6199,
+      "tone_match": true
+    },
+    {
+      "id": "gap-signal",
+      "text": "Material developments shall be reported to compliance within one business day, without specifying exchange timelines.",
+      "expected_tone": "negative",
+      "finbert_label": "neutral",
+      "finbert_score": 0.9419,
+      "tone_match": false
+    }
+  ]
+}

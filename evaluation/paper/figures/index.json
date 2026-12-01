@@ -1,0 +1,42 @@
+{
+  "figures_dir": "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures",
+  "generated": [
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\01_retrieval_modes.png",
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\02_system_weightage.png",
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\03_hallucination_citation_gate.png",
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\04_gap_classification_ab.png",
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\05_latency_profile.png",
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\06_perplexity_status.png",
+    "D:\\PROJECTS\\compliance-c\\compliance-copilot\\evaluation\\paper\\figures\\07_validation_suite.png"
+  ],
+  "gap_demo": {
+    "note": "Synthetic labels for paper methodology only \u2014 not legal accuracy.",
+    "n": 12,
+    "model_a_genai": {
+      "macro": {
+        "precision": 0.9333333333333332,
+        "recall": 0.95,
+        "f1": 0.9314285714285713
+      },
+      "micro": {
+        "precision": 0.9166666666666666,
+        "recall": 0.9166666666666666,
+        "f1": 0.9166666666666666,
+        "support": 12
+      }
+    },
+    "model_b_finbert_heuristic": {
+      "macro": {
+        "precision": 0.47000000000000003,
+        "recall": 0.5,
+        "f1": 0.4833333333333333
+      },
+      "micro": {
+        "precision": 0.5833333333333334,
+        "recall": 0.5833333333333334,
+        "f1": 0.5833333333333334,
+        "support": 12
+      }
+    }
+  }
+}

@@ -6,6 +6,9 @@ import re
 import threading
 from pathlib import Path
 
+# Avoid pulling TensorFlow/Keras when Anaconda has Keras 3 (breaks transformers on import).
+os.environ.setdefault('USE_TF', '0')
+
 from rank_bm25 import BM25Okapi
 
 from .paths import chroma_path, model_path
@@ -45,7 +48,7 @@ class LocalEmbedder:
     def identity(self):
         marker = self.path / 'copilot-model.json'
         if not marker.exists():
-            raise RetrievalError('Embedding model missing. Run: .venv/bin/python -m backend.app.index_cli download-model')
+            raise RetrievalError('Embedding model missing. Run: python -m backend.app.index_cli download-model')
         try:
             identity = json.loads(marker.read_text())
             if not identity.get('revision') or not identity.get('model'):
@@ -93,7 +96,7 @@ class Retrieval:
                 raise ValueError('Incomplete manifest')
             return manifest
         except FileNotFoundError:
-            raise RetrievalError('Vector index not built. Run: .venv/bin/python -m backend.app.index_cli sync')
+            raise RetrievalError('Vector index not built. Run: python -m backend.app.index_cli sync')
         except (ValueError, OSError) as exc:
             raise RetrievalError('Vector index manifest unreadable; inspect status and rebuild') from exc
 
@@ -147,7 +150,7 @@ class Retrieval:
         for doc in docs:
             expected = inventory([c for c in chunks if c['document_id'] == doc['id']])
             if manifest['documents'].get(doc['id']) != expected:
-                raise RetrievalError('Selected documents are not fully indexed. Run: .venv/bin/python -m backend.app.index_cli sync')
+                raise RetrievalError('Selected documents are not fully indexed. Run: python -m backend.app.index_cli sync')
         return manifest
 
     def validate_vectors(self, manifest, chunks):
