@@ -85,7 +85,7 @@ User question  →  hybrid retrieval  →  evidence prompt  →  Ollama (local L
 
 Chunking: **~1,200 characters** per window, **1,000 character** stride, page-scoped. Plain text extraction only—table layout is not preserved structurally.
 
-Deep dive: [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md) · [`docs/SOLUTION_AND_EVALUATION.md`](docs/SOLUTION_AND_EVALUATION.md)
+Deep dive: [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md) · [`evaluation/RESULTS.md`](evaluation/RESULTS.md)
 
 ---
 
@@ -318,8 +318,6 @@ npm test
 
 Tests use temporary databases, synthetic documents, deterministic embeddings where applicable, and mocked network/LLM unless noted. Passing tests do not establish real-world legal accuracy or production security.
 
-Manual notes: [`TEST_REPORT.md`](TEST_REPORT.md).
-
 ---
 
 ## Repository layout
@@ -328,8 +326,7 @@ Manual notes: [`TEST_REPORT.md`](TEST_REPORT.md).
 backend/app/           API, auth, store, retrieval, AI, index CLI, ingest
 frontend/app/          React application (src/) and production build (dist/)
 datasets/              Official sources registry, evaluation datasets, bundled PDFs
-evaluation/            Harnesses, baselines, paper figures, JSON schemas
-docs/                  Solution and evaluation narrative
+evaluation/            Harnesses, baselines, paper figures, architecture notes, JSON schemas
 tests/                 Backend tests and synthetic fixtures
 data/                  Local corpus, Chroma, models (generated, not committed)
 ```
@@ -355,8 +352,8 @@ Always validate outcomes against official publications and internal policies bef
 | --- | --- |
 | [`datasets/README.md`](datasets/README.md) | Import limits, crawler, evaluation data |
 | [`evaluation/README.md`](evaluation/README.md) | CLI entrypoints, RAG vs context layer |
-| [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md) | Ingestion, chunking, prompt assembly |
-| [`docs/SOLUTION_AND_EVALUATION.md`](docs/SOLUTION_AND_EVALUATION.md) | ML stack summary |
+| [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md) | Ingestion, chunking, RAG/CAG, prompt assembly |
+| [`evaluation/RESULTS.md`](evaluation/RESULTS.md) | Recorded retrieval and validation metrics |
 | [`evaluation/paper/PAPER_METRICS.md`](evaluation/paper/PAPER_METRICS.md) | Manuscript metrics and figures |
 
 ---

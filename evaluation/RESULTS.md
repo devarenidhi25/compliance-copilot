@@ -101,4 +101,4 @@ Reproduce: `python -m evaluation.run_rag` or
 
 ---
 
-Full solution architecture: [`docs/SOLUTION_AND_EVALUATION.md`](../docs/SOLUTION_AND_EVALUATION.md)
+Full solution architecture: [`ARCHITECTURE.md`](ARCHITECTURE.md) · evaluation CLIs: [`README.md`](README.md)
