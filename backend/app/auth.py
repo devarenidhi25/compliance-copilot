@@ -30,12 +30,39 @@ TOKEN_TTL_SECONDS = 60 * 60 * 24 * 30
 PBKDF2_ITERATIONS = 390_000
 
 
+def open_auth_enabled() -> bool:
+    """Local / demo mode: accept any sign-in. Off on Vercel unless COPILOT_OPEN_AUTH=1."""
+    flag = os.getenv('COPILOT_OPEN_AUTH', '').strip().lower()
+    if flag in ('0', 'false', 'no', 'off'):
+        return False
+    if flag in ('1', 'true', 'yes', 'on'):
+        return True
+    return not (os.getenv('VERCEL') or os.getenv('VERCEL_ENV'))
+
+
 def _normalize_email(value: str) -> str:
     email = value.strip().lower()
     local, _, domain = email.partition('@')
     if not local or not domain or '.' not in domain:
         raise ValueError('Enter a valid email address')
     return email
+
+
+def _open_auth_email(value: str) -> str:
+    """Accept anything in open mode; invent a stable local address when needed."""
+    raw = (value or '').strip().lower()
+    if not raw:
+        return 'demo@local.dev'
+    if '@' not in raw:
+        safe = ''.join(ch if ch.isalnum() or ch in '._-+' else '.' for ch in raw) or 'demo'
+        return f'{safe}@local.dev'
+    try:
+        return _normalize_email(raw)
+    except ValueError:
+        safe = ''.join(ch if ch.isalnum() or ch in '._-+@' else '.' for ch in raw)
+        if '@' not in safe:
+            safe = f'{safe or "demo"}@local.dev'
+        return safe[:320]
 
 
 class SignUpRequest(BaseModel):
@@ -61,13 +88,36 @@ class SignUpRequest(BaseModel):
 
 class SignInRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    email: str = Field(min_length=3, max_length=320)
-    password: str = Field(min_length=1, max_length=200)
+    email: str = Field(default='', max_length=320)
+    password: str = Field(default='', max_length=200)
+    name: str | None = Field(default=None, max_length=100)
+    organization: str | None = Field(default=None, max_length=200)
+    role: str | None = None
 
     @field_validator('email')
     @classmethod
     def valid_email(cls, value: str):
+        if open_auth_enabled():
+            return _open_auth_email(value)
         return _normalize_email(value)
+
+    @field_validator('password')
+    @classmethod
+    def require_password_when_locked(cls, value: str):
+        if open_auth_enabled():
+            return value or 'open'
+        if not value:
+            raise ValueError('Password is required')
+        return value
+
+    @field_validator('role')
+    @classmethod
+    def optional_role(cls, value: str | None):
+        if value is None or value == '':
+            return None
+        if value not in ROLES:
+            raise ValueError('Select a role')
+        return value
 
 
 def ensure_users_table(store):
@@ -228,6 +278,43 @@ def install(app):
                 text('SELECT id, email, password_hash, name, role, organization, is_admin FROM users WHERE email = :email'),
                 {'email': email},
             ).mappings().first()
+
+        if open_auth_enabled():
+            if row:
+                token = issue_session_token(row['id'], row['organization'], bool(row['is_admin']))
+                return _session_response(row, token)
+            organization = (body.organization or 'demo-org').strip() or 'demo-org'
+            name = (body.name or email.split('@')[0] or 'Demo user').strip()[:100]
+            role = body.role if body.role in ROLES else 'compliance_officer'
+            user_id = str(uuid.uuid4())
+            with store.engine.begin() as conn:
+                is_admin = conn.execute(
+                    text('SELECT COUNT(*) FROM users WHERE organization = :organization'),
+                    {'organization': organization},
+                ).scalar() == 0
+                conn.execute(
+                    text('''INSERT INTO users (id, email, password_hash, name, role, organization, is_admin, created_at)
+                            VALUES (:id, :email, :password_hash, :name, :role, :organization, :is_admin, :created_at)'''),
+                    {
+                        'id': user_id,
+                        'email': email,
+                        'password_hash': hash_password(body.password or 'open'),
+                        'name': name,
+                        'role': role,
+                        'organization': organization,
+                        'is_admin': int(is_admin or True),
+                        'created_at': datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+            row = {
+                'organization': organization,
+                'is_admin': True,
+                'name': name,
+                'role': role,
+            }
+            token = issue_session_token(user_id, organization, True)
+            return _session_response(row, token)
+
         if not row or not verify_password(body.password, row['password_hash']):
             raise HTTPException(401, 'Invalid email or password')
         token = issue_session_token(row['id'], row['organization'], bool(row['is_admin']))

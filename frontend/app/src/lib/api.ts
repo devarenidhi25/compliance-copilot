@@ -207,7 +207,13 @@ export interface AuthSession {
 export const api = {
   signUp: (body: { email: string; password: string; name: string; role: Role; organization: string }) =>
     json<AuthSession>('/api/auth/signup', post(body)),
-  signIn: (body: { email: string; password: string }) => json<AuthSession>('/api/auth/login', post(body)),
+  signIn: (body: {
+    email: string;
+    password: string;
+    name?: string;
+    organization?: string;
+    role?: Role;
+  }) => json<AuthSession>('/api/auth/login', post(body)),
   me: (token: string) => json<{ organization: string; is_admin: boolean; roles: Record<Role, string> }>('/api/app/me', {}, token),
   library: () => json<Library>('/api/app/library'),
   upload: (file: File, metadata: Record<string, unknown>) => {

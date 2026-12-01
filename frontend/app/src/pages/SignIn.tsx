@@ -15,47 +15,93 @@ type Mode = 'signin' | 'signup';
 export function SignIn() {
   const { signIn } = useSession();
   const [mode, setMode] = useState<Mode>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
-  const [organization, setOrganization] = useState('');
+  const [email, setEmail] = useState('demo@local.dev');
+  const [password, setPassword] = useState('demo');
+  const [name, setName] = useState('Demo user');
+  const [organization, setOrganization] = useState('demo-org');
   const [role, setRole] = useState<Role>('compliance_officer');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const applySession = (session: Awaited<ReturnType<typeof api.signIn>>) => {
+    signIn({
+      token: session.token,
+      name: session.name,
+      role: session.role,
+      organization: session.organization,
+      isAdmin: session.is_admin,
+    });
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError('');
     try {
-      const session =
-        mode === 'signin'
-          ? await api.signIn({ email: email.trim(), password })
-          : await api.signUp({
-              email: email.trim(),
-              password,
-              name: name.trim(),
-              role,
-              organization: organization.trim(),
-            });
-      signIn({
-        token: session.token,
-        name: session.name,
-        role: session.role,
-        organization: session.organization,
-        isAdmin: session.is_admin,
-      });
+      if (mode === 'signin') {
+        applySession(
+          await api.signIn({
+            email: email.trim() || 'demo@local.dev',
+            password: password || 'open',
+            name: name.trim() || undefined,
+            organization: organization.trim() || undefined,
+            role,
+          }),
+        );
+      } else {
+        applySession(
+          await api.signUp({
+            email: email.trim() || 'demo@local.dev',
+            password: password.length >= 8 ? password : 'demopass',
+            name: name.trim() || 'Demo user',
+            role,
+            organization: organization.trim() || 'demo-org',
+          }),
+        );
+      }
     } catch (exc) {
+      // Local open-auth: if signup fails (e.g. email exists), fall through to login.
+      if (mode === 'signup') {
+        try {
+          applySession(
+            await api.signIn({
+              email: email.trim() || 'demo@local.dev',
+              password: password || 'open',
+              name: name.trim() || 'Demo user',
+              organization: organization.trim() || 'demo-org',
+              role,
+            }),
+          );
+          return;
+        } catch {
+          /* show original error below */
+        }
+      }
       setError(exc instanceof Error ? exc.message : String(exc));
     } finally {
       setBusy(false);
     }
   };
 
-  const canSubmit =
-    email.trim() &&
-    password.length >= (mode === 'signup' ? 8 : 1) &&
-    (mode === 'signin' || (name.trim() && organization.trim()));
+  const enterOpen = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      applySession(
+        await api.signIn({
+          email: 'demo@local.dev',
+          password: 'open',
+          name: 'Demo user',
+          organization: 'demo-org',
+          role: 'compliance_officer',
+        }),
+      );
+    } catch (exc) {
+      setError(exc instanceof Error ? exc.message : String(exc));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="signin">
@@ -72,7 +118,15 @@ export function SignIn() {
         </section>
 
         <form className="signin-form" onSubmit={submit}>
-          <div className="signin-tabs" role="tablist" aria-label="Account">
+          <div className="notice info" style={{ marginBottom: 4 }}>
+            Local open access is on — any email/password works, or use <strong>Enter workspace</strong> below.
+          </div>
+
+          <button className="button primary" type="button" onClick={() => void enterOpen()} disabled={busy} style={{ width: '100%' }}>
+            {busy ? 'Entering…' : 'Enter workspace'}
+          </button>
+
+          <div className="signin-tabs" role="tablist" aria-label="Account" style={{ marginTop: 8 }}>
             <button
               type="button"
               className={mode === 'signin' ? 'button primary' : 'button'}
@@ -94,41 +148,37 @@ export function SignIn() {
           </div>
 
           <label className="field">
-            <span>Email</span>
+            <span>Email (anything accepted)</span>
             <input
               className="input"
-              type="email"
+              type="text"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              required
-              autoComplete="email"
+              autoComplete="username"
+              placeholder="demo@local.dev"
             />
           </label>
           <label className="field">
-            <span>Password</span>
+            <span>Password (anything accepted)</span>
             <input
               className="input"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={mode === 'signup' ? 8 : undefined}
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+              placeholder="any password"
             />
-            {mode === 'signup' && <small>At least 8 characters.</small>}
           </label>
 
-          {mode === 'signup' && (
+          {(mode === 'signup' || mode === 'signin') && (
             <>
               <label className="field">
                 <span>Your name</span>
-                <input className="input" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoComplete="name" />
-                <small>Shown on your answers in the audit trail.</small>
+                <input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} autoComplete="name" />
               </label>
               <label className="field">
                 <span>Organization</span>
-                <input className="input" value={organization} onChange={(e) => setOrganization(e.target.value)} required maxLength={200} autoComplete="organization" />
-                <small>Your team’s workspace; the first member becomes the administrator.</small>
+                <input className="input" value={organization} onChange={(e) => setOrganization(e.target.value)} maxLength={200} autoComplete="organization" />
               </label>
               <fieldset className="role-options">
                 <legend>Your role</legend>
@@ -144,8 +194,8 @@ export function SignIn() {
           )}
 
           {error && <ErrorNote>{error}</ErrorNote>}
-          <button className="button primary" type="submit" disabled={busy || !canSubmit}>
-            {busy ? (mode === 'signin' ? 'Signing in…' : 'Creating account…') : mode === 'signin' ? 'Sign in' : 'Create account'}
+          <button className="button" type="submit" disabled={busy}>
+            {busy ? 'Working…' : mode === 'signin' ? 'Sign in with these details' : 'Create account'}
           </button>
         </form>
       </div>
