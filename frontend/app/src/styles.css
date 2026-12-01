@@ -296,6 +296,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
   border-radius: 6px;
 }
 
+/* ---------- audit history ---------- */
+.audit-record {
+  padding: 20px 22px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+}
+.audit-meta { margin-bottom: 4px; }
+.audit-doc-list { margin: 0; padding-left: 18px; font-size: 13px; }
+.audit-table tr.selected td { background: var(--app-primary-soft); }
+.audit-toolbar .segmented button { font-size: 12px; padding: 6px 10px; }
+
 @media (max-width: 900px) {
   .research-layout { grid-template-columns: minmax(0, 1fr); }
 }
