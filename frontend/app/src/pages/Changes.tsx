@@ -15,7 +15,7 @@ function pages([from, to]: [number, number]) {
   return from === to ? `page ${from}` : `pages ${from}–${to}`;
 }
 
-function ChangeBlock({ change, result }: { change: Change; result: Comparison }) {
+export function ChangeBlock({ change, result }: { change: Change; result: Comparison }) {
   const { open } = useSource();
   const kind = KIND[change.change];
   return (

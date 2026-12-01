@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLibrary } from '../context';
 import { rememberJob, useLoad } from '../hooks';
 import { api, type AuditEntry } from '../lib/api';
-import { formatDate, formatDateTime, title, versionName } from '../lib/library';
+import { formatDate, formatDateTime, libraryFamilyPath, title, versionName } from '../lib/library';
 import { useSignedIn } from '../session';
 import { ErrorNote } from '../components/ui';
 import { DemoNotice } from '../components/DemoNotice';
@@ -129,7 +129,7 @@ export function Home() {
             {regulatoryFamilies.map((family) => (
               <li key={family.id}>
                 <div className="overview-list-main">
-                  <strong>{title(family.latest)}</strong>
+                  <strong><Link to={libraryFamilyPath(family)}>{title(family.latest)}</Link></strong>
                   <span className="label">
                     {family.regulator ?? 'Regulatory'}
                     {' · '}

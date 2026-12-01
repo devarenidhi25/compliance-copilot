@@ -18,8 +18,10 @@ import { Changes } from './pages/Changes';
 import { Gaps } from './pages/Gaps';
 import { Audit } from './pages/Audit';
 import { Assessments } from './pages/Assessments';
+import { AssessmentDetail } from './pages/AssessmentDetail';
 import { AssessmentNew } from './pages/AssessmentNew';
 import { Review } from './pages/Review';
+import { LibraryFamilyDetail } from './pages/LibraryFamilyDetail';
 
 function App() {
   const { session } = useSession();
@@ -30,10 +32,13 @@ function App() {
         <Route index element={<Home />} />
         <Route path="assessments" element={<Assessments />} />
         <Route path="assessments/new" element={<AssessmentNew />} />
+        <Route path="assessments/:id" element={<AssessmentDetail />} />
         <Route path="assessments/workflow/changes" element={<Changes />} />
         <Route path="assessments/workflow/gaps" element={<Gaps />} />
         <Route path="library/regulatory" element={<Library defaultScope="regulatory" />} />
+        <Route path="library/regulatory/:familyId" element={<LibraryFamilyDetail kind="regulatory" />} />
         <Route path="library/policies" element={<Library defaultScope="internal" />} />
+        <Route path="library/policies/:familyId" element={<LibraryFamilyDetail kind="internal" />} />
         <Route path="research" element={<Ask />} />
         <Route path="review" element={<Review />} />
         <Route path="audit" element={<Audit />} />

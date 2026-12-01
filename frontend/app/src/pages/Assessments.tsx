@@ -67,7 +67,11 @@ export function Assessments() {
                   <td>{STAGE_LABEL[entry.task] ?? entry.task}</td>
                   <td>{entry.question}</td>
                   <td>{entry.status === 'completed' ? 'Completed' : entry.status === 'failed' ? 'Failed' : 'In progress'}</td>
-                  <td><Link className="link" to={`/audit?open=${entry.id}`}>Open</Link></td>
+                  <td>
+                    <Link className="link" to={`/assessments/${entry.id}`}>Workspace</Link>
+                    {' · '}
+                    <Link className="link quiet" to={`/audit?open=${entry.id}`}>Audit</Link>
+                  </td>
                 </tr>
               ))}
             </tbody>

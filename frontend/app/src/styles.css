@@ -189,6 +189,39 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .overview-list-main { display: grid; gap: 4px; min-width: 0; flex: 1; }
 .overview-list-meta { display: flex; align-items: center; gap: 10px; }
 
+/* ---------- impact assessment workspace ---------- */
+.assessment-meta { margin-bottom: 12px; gap: 12px; }
+.assessment-tabs {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  padding: 4px; margin-bottom: 16px;
+  background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 10px;
+}
+.assessment-tab {
+  border: 0; background: transparent; border-radius: 8px; padding: 8px 12px;
+  font-size: 13px; color: var(--muted); cursor: pointer;
+}
+.assessment-tab:hover { background: var(--app-primary-soft); color: var(--app-text); }
+.assessment-tab.active { background: var(--app-primary-soft); color: var(--app-primary); font-weight: 600; }
+.assessment-tab-hint { margin-left: 6px; font-size: 10px; text-transform: uppercase; opacity: 0.7; }
+.assessment-panel {
+  background: var(--app-surface); border: 1px solid var(--app-border); border-radius: 10px; padding: 20px 22px;
+}
+.wizard-steps {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+}
+.wizard-steps li {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface);
+  font-size: 13px; color: var(--muted);
+}
+.wizard-steps li.current { border-color: var(--app-primary); color: var(--app-primary); font-weight: 600; }
+.wizard-steps li.done { color: var(--good); }
+.wizard-step-num {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--mono); font-size: 11px; border: 1px solid currentColor;
+}
+
 /* ---------- legacy shell (unused) ---------- */
 .shell { min-height: 100vh; display: flex; flex-direction: column; }
 .topbar { border-bottom: 1px solid var(--line); background: var(--ground); }
@@ -325,6 +358,25 @@ mark.hit { background: var(--lime); color: inherit; }
 .family-head:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
 .family-head .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .family-versions { padding: 0 0 18px; }
+.family-head-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.family-head-row .family-head { width: auto; padding-right: 0; }
+.family-title-link { color: inherit; text-decoration: none; }
+.family-title-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.family-open { margin-top: 18px; }
+.meta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 24px; margin: 0; }
+.meta-grid .meta-row { display: grid; gap: 4px; }
+.meta-grid dt { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.meta-grid dd { margin: 0; font-size: 14.5px; }
+.policy-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.policy-card { border: 1px solid var(--line); background: var(--paper); padding: 18px 20px; border-radius: 4px; }
+.policy-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.policy-card-head h3 { margin: 0; font-size: 17px; }
+.policy-card-head a { color: inherit; text-decoration: none; }
+.policy-card-head a:hover { text-decoration: underline; }
+.policy-card-meta { display: grid; gap: 8px; margin: 0; font-size: 13px; }
+.policy-card-meta > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.policy-card-meta dt { font-family: var(--mono); font-size: 11px; color: var(--muted); margin: 0; }
+.policy-card-meta dd { margin: 0; }
 .picker { display: grid; gap: 2px; max-height: 260px; overflow: auto; padding: 4px; border: 1px solid var(--field); background: var(--paper); }
 .picker label { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 10px; cursor: pointer; }
 .picker label:hover { background: var(--white); }
