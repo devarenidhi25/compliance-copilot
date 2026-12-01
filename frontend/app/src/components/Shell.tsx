@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { LibraryProvider, SourceProvider, useSource } from '../context';
 import { useSignedIn } from '../session';
@@ -27,7 +27,16 @@ function Workspace() {
 
 export function Shell() {
   useSignedIn();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1100 : false));
+
+  useEffect(() => {
+    const onResize = () => {
+      if (window.innerWidth < 1100) setCollapsed(true);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   return (
     <LibraryProvider>
       <SourceProvider>

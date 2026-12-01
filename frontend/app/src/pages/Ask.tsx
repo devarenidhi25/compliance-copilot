@@ -14,7 +14,19 @@ import { SUGGESTED_RESEARCH_QUESTIONS, researchAuditEntries } from '../lib/resea
 const MAX_DOCUMENTS = 4;
 
 export function defaultRegulations(families: ReturnType<typeof useLibrary>['families']) {
-  return families.filter((f) => f.kind === 'regulatory').map((f) => f.latest).filter((d) => d.indexed).slice(0, MAX_DOCUMENTS).map((d) => d.id);
+  const live = families
+    .filter((f) => f.kind === 'regulatory')
+    .map((f) => f.latest)
+    .filter((d) => d.indexed && !d.id.startsWith('demo-'))
+    .slice(0, MAX_DOCUMENTS)
+    .map((d) => d.id);
+  if (live.length) return live;
+  return families
+    .filter((f) => f.kind === 'regulatory')
+    .map((f) => f.latest)
+    .filter((d) => d.indexed)
+    .slice(0, MAX_DOCUMENTS)
+    .map((d) => d.id);
 }
 
 async function loadResearchHistory() {
@@ -23,7 +35,7 @@ async function loadResearchHistory() {
 }
 
 export function Ask() {
-  const { families, byId } = useLibrary();
+  const { families, byId, library } = useLibrary();
   const [params] = useSearchParams();
   const { job, error, busy, start, forget, setError } = useJob('research');
   const history = useLoad(loadResearchHistory);
@@ -35,7 +47,8 @@ export function Ask() {
 
   const regulations = families.filter((f) => f.kind === 'regulatory');
   const choices = useMemo(() => regulations.flatMap((f) => (olderVersions ? f.versions : [f.latest])), [regulations, olderVersions]);
-  const indexedLive = realDocIds(selected).length;
+  const liveSelected = realDocIds(selected);
+  const indexReady = library?.index.state === 'ready';
 
   useEffect(() => {
     try {
@@ -67,15 +80,15 @@ export function Ask() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [job?.id]);
 
-  const scope = selected.length === 1
-    ? `in ${byId.get(selected[0])?.metadata.title.value ?? '1 document'}`
-    : `in ${selected.length} documents`;
+  const scopeLabel = selected.length === 1
+    ? (byId.get(selected[0])?.metadata.title.value ?? '1 document')
+    : `${selected.length} documents`;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const live = realDocIds(selected);
     if (!live.length) {
-      setError('Sample documents are preview-only. Upload and index your own regulations to run a live question.');
+      setError('Sample documents are preview-only for layout. Select an uploaded indexed regulation, or keep browsing the sample answer below.');
       return;
     }
     try {
@@ -98,16 +111,89 @@ export function Ask() {
   }
 
   return (
-    <>
+    <div className="research-page">
       <PageHead
         title="Regulatory research"
-        intro="Secondary research tool: hybrid retrieval over your indexed regulations, with quotations checked against the PDF before they appear in an answer."
+        intro="Ask questions against indexed regulations. Verified quotations are checked against the PDF before they appear."
         actions={<Link className="button small" to="/library/regulatory">Manage sources</Link>}
       />
       <DemoNotice />
+      {!indexReady && (
+        <div className="notice warn">
+          Vector index not ready for live answers. Sample preview still works. As admin, open Library and run <strong>Index now</strong>, or from the repo root: <code>python -m backend.app.index_cli sync</code>.
+        </div>
+      )}
+      {indexReady && liveSelected.length > 0 && (
+        <div className="notice info">Index ready — {liveSelected.length} uploaded document(s) selected for live research.</div>
+      )}
+
+      <form className="stack" style={{ gap: 12 }} onSubmit={submit}>
+        <div className="askbar">
+          <label htmlFor="question" className="visually-hidden">{mode === 'qa' ? 'Research question' : 'Checklist topic'}</label>
+          <input
+            id="question"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            required
+            maxLength={4000}
+            placeholder={mode === 'qa' ? 'Ask about RBI or SEBI regulation…' : 'What should the checklist cover?'}
+          />
+          <span className="scope" title={scopeLabel}>
+            {scopeLabel}
+            <button type="button" className="link quiet" onClick={() => setChoosing(!choosing)} aria-expanded={choosing}>Change</button>
+          </span>
+          <button className="button primary" type="submit" disabled={busy || !question.trim() || !selected.length}>
+            {mode === 'qa' ? 'Research' : 'Draft checklist'}
+          </button>
+        </div>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <div className="segmented" role="group" aria-label="Output type">
+            <button type="button" aria-pressed={mode === 'qa'} onClick={() => setMode('qa')}>Q&amp;A answer</button>
+            <button type="button" aria-pressed={mode === 'checklist'} onClick={() => setMode('checklist')}>Action checklist</button>
+          </div>
+          <span className="small-text muted">
+            {liveSelected.length ? `${liveSelected.length} live doc(s)` : 'Sample scope (preview only)'}
+            {busy && ' · Working…'}
+          </span>
+        </div>
+        {choosing && (
+          <div className="panel soft stack" style={{ gap: 10 }}>
+            <DocumentPicker documents={choices} selected={selected} onChange={setSelected} max={MAX_DOCUMENTS} label="Regulatory sources for this question" />
+            <label className="row small-text">
+              <input type="checkbox" checked={olderVersions} onChange={(e) => setOlderVersions(e.target.checked)} />
+              Include older versions
+            </label>
+          </div>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+      </form>
 
       <div className="research-layout">
-        <aside className="research-aside stack" style={{ gap: 20 }}>
+        <div className="research-main stack" style={{ gap: 20 }}>
+          <JobOutcome job={job} onDismiss={forget}>
+            {(result) => (
+              <AnswerView
+                showLegend
+                result={result}
+                label={result.task === 'checklist' ? 'Action checklist' : 'Research answer'}
+                rowsHeading={result.task === 'checklist' ? 'Actions tied to source language' : 'Verified source quotations'}
+                footer={job ? <ResearchJobFooter job={job} /> : null}
+              />
+            )}
+          </JobOutcome>
+
+          {!job && (
+            <section className="stack overview-panel" style={{ gap: 12 }} aria-label="Sample answer">
+              <div className="section-head">
+                <h2 style={{ fontSize: 18, margin: 0 }}>Sample answer (preview)</h2>
+                <span className="small-text muted">Layout demo — not live retrieval</span>
+              </div>
+              <AnswerView result={DEMO_QA_RESULT} label="Research answer" showLegend />
+            </section>
+          )}
+        </div>
+
+        <aside className="research-aside stack" style={{ gap: 16 }}>
           <section className="research-side-panel stack" style={{ gap: 10 }} aria-label="Suggested questions">
             <h2 style={{ fontSize: 15, margin: 0 }}>Suggested questions</h2>
             <ul className="research-suggestions">
@@ -124,72 +210,7 @@ export function Ask() {
             onPickQuestion={(q) => setQuestion(q)}
           />
         </aside>
-
-        <div className="research-main stack" style={{ gap: 20 }}>
-          <form className="stack" style={{ gap: 12 }} onSubmit={submit}>
-            <div className="askbar">
-              <label htmlFor="question" className="visually-hidden">{mode === 'qa' ? 'Research question' : 'Checklist topic'}</label>
-              <input
-                id="question"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                required
-                maxLength={4000}
-                placeholder={mode === 'qa' ? 'Ask about RBI or SEBI regulation…' : 'What should the checklist cover?'}
-              />
-              <span className="scope">
-                {scope}
-                <button type="button" className="link quiet" onClick={() => setChoosing(!choosing)} aria-expanded={choosing}>Change</button>
-              </span>
-              <button className="button primary" type="submit" disabled={busy || !question.trim() || !selected.length}>
-                {mode === 'qa' ? 'Research' : 'Draft checklist'}
-              </button>
-            </div>
-            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-              <div className="segmented" role="group" aria-label="Output type">
-                <button type="button" aria-pressed={mode === 'qa'} onClick={() => setMode('qa')}>Q&amp;A answer</button>
-                <button type="button" aria-pressed={mode === 'checklist'} onClick={() => setMode('checklist')}>Action checklist</button>
-              </div>
-              <span className="small-text muted">
-                {indexedLive ? `${indexedLive} indexed document(s) selected` : 'No live indexed documents selected'}
-                {busy && ' · Working…'}
-              </span>
-            </div>
-            {choosing && (
-              <div className="panel soft stack" style={{ gap: 10 }}>
-                <DocumentPicker documents={choices} selected={selected} onChange={setSelected} max={MAX_DOCUMENTS} label="Regulatory sources for this question" />
-                <label className="row small-text">
-                  <input type="checkbox" checked={olderVersions} onChange={(e) => setOlderVersions(e.target.checked)} />
-                  Include older versions
-                </label>
-              </div>
-            )}
-            {error && <ErrorNote>{error}</ErrorNote>}
-          </form>
-
-          <JobOutcome job={job} onDismiss={forget}>
-            {(result) => (
-              <AnswerView
-                showLegend
-                result={result}
-                label={result.task === 'checklist' ? 'Action checklist' : 'Research answer'}
-                rowsHeading={result.task === 'checklist' ? 'Actions tied to source language' : 'Verified source quotations'}
-                footer={job ? <ResearchJobFooter job={job} /> : null}
-              />
-            )}
-          </JobOutcome>
-
-          {!job && (
-            <section className="stack" style={{ gap: 12 }} aria-label="Sample answer">
-              <div className="section-head">
-                <h2 style={{ fontSize: 18 }}>Sample answer (preview)</h2>
-                <span className="small-text muted">Illustrates citation layout — not live retrieval</span>
-              </div>
-              <AnswerView result={DEMO_QA_RESULT} label="Research answer" showLegend />
-            </section>
-          )}
-        </div>
       </div>
-    </>
+    </div>
   );
 }

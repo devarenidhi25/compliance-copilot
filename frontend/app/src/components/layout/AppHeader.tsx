@@ -1,4 +1,4 @@
-import { Link, useMatches } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useSignedIn } from '../../session';
 
 const ROUTE_TITLES: Record<string, string> = {
@@ -19,7 +19,8 @@ function breadcrumbs(pathname: string) {
   let acc = '';
   for (const part of parts) {
     acc += `/${part}`;
-    const label = ROUTE_TITLES[acc] ?? part.replace(/-/g, ' ');
+    // Skip opaque ids in crumbs (assessment / family detail)
+    const label = ROUTE_TITLES[acc] ?? (/^[0-9a-f-]{8,}$/i.test(part) ? 'Detail' : part.replace(/-/g, ' '));
     crumbs.push({ label, to: acc });
   }
   return crumbs;
@@ -27,15 +28,14 @@ function breadcrumbs(pathname: string) {
 
 export function AppHeader() {
   const session = useSignedIn();
-  const matches = useMatches();
-  const pathname = matches.at(-1)?.pathname ?? '/';
-  const crumbs = breadcrumbs(pathname);
+  const { pathname } = useLocation();
+  const crumbs = breadcrumbs(pathname || '/');
 
   return (
     <header className="app-header">
       <nav className="breadcrumbs" aria-label="Breadcrumb">
         {crumbs.map((crumb, i) => (
-          <span key={crumb.to}>
+          <span key={`${crumb.to}-${i}`}>
             {i > 0 && <span className="breadcrumb-sep" aria-hidden="true">/</span>}
             {i === crumbs.length - 1 ? (
               <span aria-current="page">{crumb.label}</span>
