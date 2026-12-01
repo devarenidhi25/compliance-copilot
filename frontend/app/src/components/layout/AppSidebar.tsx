@@ -1,6 +1,6 @@
 import { NavLink } from 'react-router-dom';
 import { useSession, useSignedIn, ROLE_LABELS } from '../../session';
-import { initials } from '../Shell';
+import { initials } from '../../lib/initials';
 
 type NavItem = { to: string; label: string; end?: boolean };
 

@@ -1,14 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { LibraryProvider, SourceProvider, useSource } from '../context';
 import { useSignedIn } from '../session';
 import { SourcePane } from './SourceViewer';
 import { AppHeader } from './layout/AppHeader';
 import { AppSidebar } from './layout/AppSidebar';
-
-export function initials(name: string) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]!.toUpperCase()).join('') || '?';
-}
 
 function Workspace() {
   const { target } = useSource();
@@ -27,15 +23,8 @@ function Workspace() {
 
 export function Shell() {
   useSignedIn();
-  const [collapsed, setCollapsed] = useState(() => (typeof window !== 'undefined' ? window.innerWidth < 1100 : false));
-
-  useEffect(() => {
-    const onResize = () => {
-      if (window.innerWidth < 1100) setCollapsed(true);
-    };
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+  // Keep expanded by default so every workspace page stays discoverable in the nav.
+  const [collapsed, setCollapsed] = useState(false);
 
   return (
     <LibraryProvider>

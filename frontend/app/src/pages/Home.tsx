@@ -7,7 +7,7 @@ import { formatDate, formatDateTime, libraryFamilyPath, title, versionName } fro
 import { useSignedIn } from '../session';
 import { ErrorNote } from '../components/ui';
 import { DemoNotice } from '../components/DemoNotice';
-import { isDemoAuditId, isDemoId, mergeAuditEntries, realDocIds } from '../lib/demo';
+import { isDemoId, mergeAuditEntries, realDocIds } from '../lib/demo';
 import { StatCard } from '../components/overview/StatCard';
 import { defaultRegulations } from './Ask';
 
@@ -23,7 +23,7 @@ async function loadOverviewAudit() {
 }
 
 function workspaceEntries(entries: AuditEntry[]) {
-  return entries.filter((e) => !isDemoAuditId(e.id));
+  return entries;
 }
 
 export function Home() {

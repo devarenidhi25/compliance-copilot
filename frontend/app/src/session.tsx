@@ -35,7 +35,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return initial;
   });
 
-  useEffect(() => setApiSession(session), [session]);
+  useEffect(() => {
+    setApiSession(session);
+  }, [session]);
 
   const signIn = (next: Session) => {
     try {

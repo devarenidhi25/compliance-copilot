@@ -32,9 +32,9 @@ function App() {
         <Route index element={<Home />} />
         <Route path="assessments" element={<Assessments />} />
         <Route path="assessments/new" element={<AssessmentNew />} />
-        <Route path="assessments/:id" element={<AssessmentDetail />} />
         <Route path="assessments/workflow/changes" element={<Changes />} />
         <Route path="assessments/workflow/gaps" element={<Gaps />} />
+        <Route path="assessments/:id" element={<AssessmentDetail />} />
         <Route path="library/regulatory" element={<Library defaultScope="regulatory" />} />
         <Route path="library/regulatory/:familyId" element={<LibraryFamilyDetail kind="regulatory" />} />
         <Route path="library/policies" element={<Library defaultScope="internal" />} />

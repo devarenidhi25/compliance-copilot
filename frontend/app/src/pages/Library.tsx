@@ -88,7 +88,9 @@ export function Library({ defaultScope = 'all' }: { defaultScope?: Scope }) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [message, setMessage] = useState('');
 
-  useEffect(() => setScope(defaultScope), [defaultScope]);
+  useEffect(() => {
+    setScope(defaultScope);
+  }, [defaultScope]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

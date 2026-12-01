@@ -23,12 +23,20 @@ export function AuditRecordPanel({
   const { byId } = useLibrary();
   const session = useSignedIn();
   const org = organization || session.organization;
-  const { data, error, loading } = useLoad(
-    () => (isDemoAuditId(id) ? Promise.resolve(getDemoAuditEntry(id)!) : api.auditEntry(id)),
-    [id],
-  );
+  const { data, error, loading } = useLoad(async () => {
+    if (isDemoAuditId(id)) {
+      const row = getDemoAuditEntry(id);
+      if (!row) throw new Error('Sample audit record not found');
+      return row;
+    }
+    return api.auditEntry(id);
+  }, [id]);
   const top = useRef<HTMLElement>(null);
-  useEffect(() => top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), [id]);
+  useEffect(() => {
+    // Must not return scrollIntoView's value — some engines yield a Promise, and React
+    // treats the effect return as cleanup ("destroy is not a function").
+    top.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [id]);
 
   return (
     <section ref={top} className="audit-record stack" style={{ gap: 20, scrollMarginTop: 16 }} aria-label={`Audit record ${id}`}>
@@ -38,6 +46,7 @@ export function AuditRecordPanel({
       </div>
       {loading && <p className="muted">Loading record…</p>}
       {error && <ErrorNote>{error}</ErrorNote>}
+      {!loading && !error && !data && <ErrorNote>Audit record not found.</ErrorNote>}
       {data && (
         <>
           <IdentityNotice organization={org} />
