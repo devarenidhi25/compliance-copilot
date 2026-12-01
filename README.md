@@ -1,281 +1,374 @@
-# Comnet — Compliance Copilot
+# Compliance Copilot
 
-Comnet is a local-first compliance research prototype for finding and reviewing
-evidence in RBI and SEBI documents alongside an organization's own policies. It
-addresses a practical review problem: requirements and internal controls are spread
-across lengthy PDFs and changing circulars, making it slow to locate relevant clauses,
-compare versions, and explain findings with traceable sources.
+**Provenance-aware hybrid retrieval for financial regulatory intelligence**
 
-Comnet stores uploaded documents and extracted page text locally, retrieves relevant
-passages, and supports four evidence-based review workflows: regulatory Q&A, version
-comparison, policy gap analysis, and action checklists. Accepted AI statements include
-quotations checked against the stored document text and links to the source page.
-Compliance, legal, risk, and audit teams can use it to accelerate research and prepare
-human reviews; it does not certify compliance, determine legal applicability, or
-replace professional judgment.
+Compliance Copilot (also referred to as **Comnet** in internal docs) is a local-first application that helps compliance, legal, risk, and audit teams work with **Indian financial regulation** (RBI, SEBI) and **internal policies**. It combines versioned document storage, **hybrid search** (BM25 + dense embeddings), **retrieval-augmented generation (RAG)** with **citation validation**, deterministic version comparison, and an organization-scoped audit trail.
 
-## What is implemented
+Generated outputs are **review candidates**. The system does **not** certify compliance, determine legal applicability to a specific institution, or replace qualified professional judgment.
 
-- **Document library and version families:** Upload searchable PDFs, record metadata,
-  preserve each version immutably, and compare versions in the same family. PDF pages,
-  extracted text, chunk offsets, and content hashes are retained in a local SQLite
-  database. Documents are not preloaded at startup.
-- **Search:** BM25 keyword search, local BGE-M3 semantic vectors, and hybrid search.
-  Hybrid results merge each retriever's top candidates with reciprocal rank fusion
-  (RRF, constant 60). Similarity and ranking scores are retrieval signals, not
-  compliance probabilities.
-- **Evidence-based AI review:** Q&A, version comparison, gap analysis, and checklists
-  use selected stored evidence through a locally hosted Ollama model. Quotations must
-  match stored text; invalid items are rejected and reported. The optional short,
-  answer-first summary is built from verified statements and is itself subject to
-  human review.
-- **Review aids:** A line-aligned version diff identifies added, removed, and reworded
-  passages; gap findings receive deterministic status, risk, and score values based on
-  the model's labels. The web app shows citations, source pages, index state, AI job
-  progress, and an organization-scoped audit trail.
-- **Document access:** Server-configured bearer tokens scope private documents to an
-  organization. Administrator tokens can manage the shared library and run indexing.
-  This is development authentication, not enterprise identity management.
-- **Optional official-source ingestion:** Import a direct PDF URL from an allowlisted
-  RBI or SEBI host, or explicitly run the bounded crawler described below. Host checks
-  establish source provenance only; they do not establish that metadata, applicability,
-  or interpretations are legally correct.
+| | |
+| --- | --- |
+| **Demo (when deployed)** | [compliance-copilot-sandy.vercel.app](https://compliance-copilot-sandy.vercel.app) |
+| **Repository** | [github.com/devarenidhi25/compliance-copilot](https://github.com/devarenidhi25/compliance-copilot) |
 
-All generated findings remain pending human review. Citation checks establish that a
-quote comes from stored source text; they do not establish that an interpretation is
-correct or that retrieved excerpts cover every relevant requirement.
+---
 
-## Data sources
+## Contents
 
-The application starts with an empty database. It uses documents that an operator
-uploads or imports; it does not silently download or seed regulatory material.
+- [Problem statement](#problem-statement)
+- [Capabilities](#capabilities)
+- [Architecture](#architecture)
+- [Technology stack](#technology-stack)
+- [Quick start](#quick-start)
+- [Authentication](#authentication)
+- [Configuration](#configuration)
+- [Day-to-day usage](#day-to-day-usage)
+- [Indexing and models](#indexing-and-models)
+- [Evaluation and research artifacts](#evaluation-and-research-artifacts)
+- [Deployment](#deployment)
+- [Testing](#testing)
+- [Repository layout](#repository-layout)
+- [Limitations](#limitations)
+- [Further reading](#further-reading)
 
-- **Primary evidence:** User-provided searchable PDFs, including RBI and SEBI
-  regulatory documents and organization-owned internal policies/SOPs. Direct URL
-  imports are limited to official RBI/SEBI hosts.
-- **Crawler registry:** [`datasets/official_sources.json`](datasets/official_sources.json)
-  lists eight official RBI and SEBI listing pages. Only RBI notifications, Master
-  Directions, and FAQs are enabled initially; SEBI listings and RBI press releases are
-  disabled. The opt-in crawler is bounded, does not run at startup, and cannot follow
-  RBI ASP.NET postback pagination. It is not a continuous regulatory feed.
-- **Retrieval evaluation:** The repository includes a SEBI LODR Master Circular PDF and
-  a 12-question expected-page file in `datasets/`. These support an explicit retrieval
-  evaluation after the same PDF is uploaded and indexed; neither is automatically
-  loaded into the application's corpus. The recorded BM25 baseline is hit@6 0.833 and
-  MRR@6 0.750 for that question set only. Semantic and hybrid evaluation require the
-  local embedding model and should be measured on the operator's machine.
-- **Development fixtures:** `tests/fixtures/` contains clearly marked synthetic KYC
-  examples for isolated tests, not real policy or regulatory evidence.
+---
 
-See [`datasets/README.md`](datasets/README.md) for source handling, import limits,
-version metadata, crawler behavior, and evaluation details.
+## Problem statement
 
-## Technology
+Regulatory text is spread across lengthy PDF circulars, master directions, amendments, and notifications. Internal controls live in separate policy documents. Analysts routinely need to:
 
-- **Backend:** Python 3.10+, FastAPI, Uvicorn, SQLAlchemy, SQLite, PyMuPDF,
-  `rank-bm25`, ChromaDB, Sentence Transformers, and PyTorch.
-- **Retrieval models:** BM25 token matching and BGE-M3 embeddings run locally.
-  Embedding weights are downloaded explicitly, not during install, upload, or startup.
-- **Generation:** Ollama serves the configured local model (default `qwen3:8b`).
-  Documents and prompts are sent to that configured Ollama endpoint; no hosted model
-  inference is built into the application.
-- **Web app:** React 19, TypeScript, Vite, and PDF.js. The committed production build is
-  served by FastAPI; Node.js 20+ is needed to work on or rebuild the frontend.
+1. Locate **authoritative clauses** that support an interpretation  
+2. Identify **what changed** between document versions  
+3. Compare **regulation ↔ internal policy** with evidence on both sides  
+4. Preserve **provenance** for audit and sign-off  
 
-## Run locally
+Fluent language-model summaries alone do not establish source correctness, version applicability, or whether a cited passage supports a claim. Compliance Copilot is built around an **evidence-first** workflow: retrieve, show sources, validate quotes against stored text, surface uncertainty, and keep humans in the loop.
 
-Commands below use PowerShell from the repository root. Python 3.10+ is required.
+---
 
-1. Create the environment and install the pinned backend dependencies:
+## Capabilities
 
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install --upgrade pip==25.2
-   .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-   ```
+| Area | What you get |
+| --- | --- |
+| **Library** | Upload searchable PDFs; metadata and content hashes; version families; shared vs organization-private documents |
+| **Search** | BM25 lexical search, BGE-M3 semantic vectors (Chroma), hybrid ranking via reciprocal rank fusion (RRF, k = 60) |
+| **Ask** | Regulatory Q&A over selected indexed documents; citations resolved to chunk and page |
+| **Changes** | Line-aligned deterministic diff between two versions; optional LLM summary of impact |
+| **Gaps** | Candidate policy coverage labels with regulatory and internal evidence |
+| **Checklists** | Draft action items from validated findings (reviewer-controlled) |
+| **Audit** | History of jobs, questions, and outcomes scoped by organization |
+| **Ingestion** | Direct PDF import from allowlisted RBI/SEBI hosts; optional bounded crawler (explicit CLI, not at startup) |
 
-2. Configure separate organization and administrator tokens. Use long, unique values;
-   the JSON maps organization names to bearer tokens:
+**Citation checks** verify that a quote appears in the stored passage sent to the model. They do **not** prove legal correctness or that retrieved excerpts are complete.
 
-   ```powershell
-   $env:COPILOT_ORG_TOKENS = '{"example-org":"replace-with-a-strong-token"}'
-   $env:COPILOT_ADMIN_TOKENS = '{"example-org":"replace-with-a-different-admin-token"}'
-   ```
+**Not in scope today:** OCR, reliable table extraction, continuous regulatory feeds, enterprise identity providers, formal approval workflows, or compliance certification.
 
-3. Start the API and web app:
+---
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
-   ```
+## Architecture
 
-   Open `http://127.0.0.1:8000`. Sign in with a display name, role, and configured
-   token. The name and role are self-declared audit labels, not authentication.
-   The older developer console is at `/console`; the API reference is at `/docs`.
-   Keep this prototype on a trusted local machine: its token mapping is not a production
-   identity or deployment boundary.
+Two paths keep ingestion inspectable and queries bounded:
 
-4. To enable semantic/hybrid retrieval and AI answers, download the embedding model
-   explicitly, then have an administrator build the index:
+```
+Official sources / uploads  →  hash + metadata  →  page text (PyMuPDF)
+       →  overlapping text chunks  →  BM25 index + Chroma (BGE-M3)
 
-   ```powershell
-   .\.venv\Scripts\python.exe -m backend.app.index_cli download-model
-   .\.venv\Scripts\python.exe -m backend.app.index_cli sync
-   ```
+User question  →  hybrid retrieval  →  evidence prompt  →  Ollama (local LLM)
+       →  JSON output  →  citation validation  →  optional focus pass (context layer)
+       →  reviewer UI
+```
 
-   Alternatively, an administrator can use **Index now** in the Library. Sync again
-   after adding documents. To rebuild after changing the embedding model, use
-   `.\.venv\Scripts\python.exe -m backend.app.index_cli rebuild`. Run a single server
-   worker; do not write to Chroma from a second process while the server is using it.
+| Term | Meaning in this repo |
+| --- | --- |
+| **RAG** | Retrieve → generate → validate (`backend/app/ai.py`) |
+| **CAG (context layer)** | Optional second pass on **verified** statements only (`backend/app/cag.py`, `focus.py`); same Ollama model, not separate weights |
 
-5. To enable AI workflows, install and start Ollama separately and download the
-   configured model:
+Chunking: **~1,200 characters** per window, **1,000 character** stride, page-scoped. Plain text extraction only—table layout is not preserved structurally.
 
-   ```powershell
-   ollama pull qwen3:8b
-   ```
+Deep dive: [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md) · [`docs/SOLUTION_AND_EVALUATION.md`](docs/SOLUTION_AND_EVALUATION.md)
 
-   Ollama defaults to `http://localhost:11434`. Document upload and BM25-only
-   inspection do not require Ollama; semantic or hybrid search requires the embedding
-   model and a synchronized index. CPU-only generation may be slow.
+---
 
-### Frontend development
+## Technology stack
 
-With Node.js 20+:
+| Layer | Technologies |
+| --- | --- |
+| API & persistence | Python 3.10+, FastAPI, Uvicorn, SQLAlchemy, SQLite |
+| PDF extraction | PyMuPDF |
+| Lexical retrieval | `rank-bm25` |
+| Dense retrieval | Sentence Transformers **BAAI/bge-m3**, ChromaDB |
+| Generation | Ollama (default **`qwen3:8b`**) |
+| Web UI | React 19, TypeScript, Vite, PDF.js |
+| Quality | pytest (backend), Vitest (frontend) |
+
+Embedding weights are downloaded explicitly (`index_cli download-model`), not during `pip install` or server startup.
+
+---
+
+## Quick start
+
+Commands assume **PowerShell** from the repository root.
+
+### 1. Backend environment
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
+
+### 2. Secrets (local)
+
+```powershell
+$env:COPILOT_JWT_SECRET = "replace-with-a-long-random-secret"
+```
+
+For API tooling or legacy flows, organization and admin bearer maps remain supported:
+
+```powershell
+$env:COPILOT_ORG_TOKENS = '{"example-org":"org-bearer-token"}'
+$env:COPILOT_ADMIN_TOKENS = '{"example-org":"admin-bearer-token"}'
+```
+
+### 3. Run API + built UI
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+| URL | Purpose |
+| --- | --- |
+| [http://127.0.0.1:8000](http://127.0.0.1:8000) | Main application |
+| [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) | OpenAPI reference |
+| [http://127.0.0.1:8000/console](http://127.0.0.1:8000/console) | Developer console |
+
+### 4. Frontend development (optional)
+
+Requires the API on port **8000** (Vite proxies `/api`):
 
 ```powershell
 Set-Location frontend\app
 npm ci
-npm run dev       # Vite at http://localhost:5173; proxies /api to port 8000
-npm test          # frontend unit tests
-npm run build     # type-check and rebuild dist/, served by FastAPI
+npm run dev       # http://localhost:5173
+npm test
+npm run build     # refreshes dist/ served by FastAPI
 ```
 
-### Configuration
+### 5. Semantic search and AI answers
 
-All paths default to locations under the repository root; the `data/` directory is
-runtime state and is git-ignored.
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.index_cli download-model
+.\.venv\Scripts\python.exe -m backend.app.index_cli sync
+```
+
+Install and start [Ollama](https://ollama.com), then pull the configured chat model:
+
+```powershell
+ollama pull qwen3:8b
+```
+
+On laptops with **limited RAM**, prefer a smaller model:
+
+```powershell
+ollama pull qwen3:4b
+$env:OLLAMA_MODEL = "qwen3:4b"
+$env:OLLAMA_NUM_CTX = "8192"
+$env:AI_CHUNKS_PER_DOCUMENT = "3"
+$env:OLLAMA_TIMEOUT = "600"
+```
+
+Restart uvicorn after changing environment variables.
+
+---
+
+## Authentication
+
+The web app uses **email signup and login** with **JWT** bearer sessions (`backend/app/auth.py`). Set `COPILOT_JWT_SECRET` in every non-throwaway deployment.
+
+| Mode | When |
+| --- | --- |
+| **Account auth** | Sign up / sign in in the UI; JWT sent as `Authorization: Bearer …` |
+| **Open auth** | `COPILOT_OPEN_AUTH=1` enables permissive demo sign-in (default off on Vercel) |
+| **Legacy tokens** | `COPILOT_ORG_TOKENS` / `COPILOT_ADMIN_TOKENS` for org-scoped API access and administrator index operations |
+
+Display **name** and **role** on sign-in are audit labels on requests; they are not a substitute for production identity management.
+
+---
+
+## Configuration
+
+Runtime files live under `data/` (gitignored). Paths can be overridden with environment variables.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `COPILOT_ORG_TOKENS` | `{}` | JSON map of organization names to user tokens |
-| `COPILOT_ADMIN_TOKENS` | `{}` | JSON map of organization names to administrator tokens |
+| `COPILOT_JWT_SECRET` | — | JWT signing (required for account auth in production) |
+| `COPILOT_OPEN_AUTH` | auto | Demo sign-in when `1` / `true` |
+| `COPILOT_ORG_TOKENS` | `{}` | JSON map: organization → user bearer token |
+| `COPILOT_ADMIN_TOKENS` | `{}` | JSON map: organization → admin bearer token |
 | `COPILOT_DB` | `data/corpus.sqlite3` | SQLite document and evidence store |
-| `CHROMA_PATH` | `data/chroma` | Persistent vector index |
-| `EMBEDDING_MODEL` | `BAAI/bge-m3` | Embedding model identity |
-| `EMBEDDING_MODEL_PATH` | `data/models/bge-m3` | Downloaded local model |
-| `EMBEDDING_DEVICE` | `cpu` | Sentence Transformer device |
-| `OLLAMA_URL` | `http://localhost:11434` | Ollama server URL |
-| `OLLAMA_MODEL` | `qwen3:8b` | Ollama model name |
-| `OLLAMA_NUM_CTX` | `16384` | Context window |
-| `OLLAMA_TIMEOUT` | `300` | Generation timeout in seconds |
-| `OLLAMA_THINK` | `false` | Ollama reasoning-mode flag |
-| `OLLAMA_PROMPT_CHARS` | Derived from context window | Prompt character budget |
-| `AI_CHUNKS_PER_DOCUMENT` | `6` | Evidence excerpts per selected document (1–20) |
-| `AI_FOCUS` | `true` | Enable the short answer-first model call |
+| `CHROMA_PATH` | `data/chroma` | Chroma vector index |
+| `EMBEDDING_MODEL` | `BAAI/bge-m3` | Hugging Face model id |
+| `EMBEDDING_MODEL_PATH` | `data/models/bge-m3` | Local model directory |
+| `EMBEDDING_DEVICE` | `cpu` | `cpu` or `cuda` |
+| `OLLAMA_URL` | `http://localhost:11434` | Ollama base URL |
+| `OLLAMA_MODEL` | `qwen3:8b` | Chat model name |
+| `OLLAMA_NUM_CTX` | `16384` | Prompt context budget |
+| `OLLAMA_TIMEOUT` | `300` | Generation timeout (seconds) |
+| `OLLAMA_THINK` | `false` | Reasoning-mode flag for compatible models |
+| `OLLAMA_PROMPT_CHARS` | derived | Character budget for evidence + instructions |
+| `AI_CHUNKS_PER_DOCUMENT` | `6` | Max evidence chunks per document (1–20) |
+| `AI_FOCUS` | `true` | Optional answer-first context pass on validated text |
 
-### Use the application
+Run **one** uvicorn worker while using in-app **Index now**, or stop the server before `index_cli sync` to avoid concurrent Chroma writes.
 
-Upload regulatory PDFs and internal policies in **Library**, enter their metadata,
-and select them for review. After indexing, use **Ask** for a regulatory question,
-**Changes** to compare two versions, or **Gaps** to compare a regulatory document
-with an internal policy. The app displays validated quotations and page references;
-open the cited source and verify the evidence before acting. Gap scores are a
-deterministic summary of model labels, not an assurance or independent compliance
-assessment.
+---
 
-The authenticated API also exposes document upload/import, retrieval, citation
-validation, version diff, AI requests, and administrator index operations. Interactive
-API schemas are available at `/docs`.
+## Day-to-day usage
 
-### Crawler and retrieval evaluation
+1. **Library** — Upload regulatory PDFs and internal policies; complete metadata. Wait until status is **indexed** (administrator: **Index now** if pending).  
+2. **Ask** — Select indexed documents; ask natural-language questions; open citations and verify on the source page.  
+3. **Changes** — Compare two versions in the same family.  
+4. **Gaps** — Contrast a regulatory document with internal policy corpora.  
+5. **Audit** — Review prior runs and evidence packages.
 
-The crawler is an explicit, bounded operation; it is not run by the server:
+**Example questions** (when SEBI LODR material is indexed):
+
+- When must a material event be disclosed to the stock exchanges?  
+- What must happen when a statutory auditor resigns?  
+- Which listed companies must confirm or deny market rumours?
+
+Official-source registry, crawler bounds, and evaluation PDFs: [`datasets/README.md`](datasets/README.md).
+
+Bounded crawler (explicit operator action):
 
 ```powershell
 .\.venv\Scripts\python.exe -m backend.app.regulatory_ingest
 ```
 
-It writes a run report to `data/ingestion-report.json`; inspect failures and unsupported
-pagination in the report. Tests mock external HTTP responses, so they do not prove that
-live publisher sites are accessible. Respect publisher terms and download limits.
+Report: `data/ingestion-report.json`.
 
-After uploading the bundled SEBI LODR circular and syncing its index, run the
-12-question retrieval evaluation:
+---
+
+## Indexing and models
+
+| Step | Command or UI |
+| --- | --- |
+| Download embeddings | `python -m backend.app.index_cli download-model` |
+| Sync BM25 + vectors | `python -m backend.app.index_cli sync` |
+| Rebuild after model change | `python -m backend.app.index_cli rebuild` |
+| In-app | Administrator → **Library** → **Index now** |
+
+BM25-only search works without the embedding model. **Semantic**, **hybrid**, and **AI workflows** require downloaded embeddings, a completed sync, and (for generation) a running Ollama instance.
+
+---
+
+## Evaluation and research artifacts
+
+Offline measurement lives under **`evaluation/`**. Numbers characterize **retrieval and rule-level validation**, not legal accuracy.
+
+| Resource | Description |
+| --- | --- |
+| [`evaluation/RESULTS.md`](evaluation/RESULTS.md) | Recorded hit/MRR/P/R/F1 and validation batch results |
+| [`evaluation/baselines/`](evaluation/baselines/) | Committed JSON reports |
+| [`evaluation/paper/`](evaluation/paper/) | Paper figures, `PAPER_METRICS.md`, figure generation scripts |
+| [`datasets/eval/lodr_master_circular.json`](datasets/eval/lodr_master_circular.json) | 12-question LODR retrieval gold set |
 
 ```powershell
-.\.venv\Scripts\python.exe -m backend.app.eval_cli
-.\.venv\Scripts\python.exe -m backend.app.eval_cli --modes bm25 --report data\eval-report.json
+.\.venv\Scripts\python.exe -m evaluation.run_retrieval
+.\.venv\Scripts\python.exe -m evaluation.run_validation
+.\.venv\Scripts\python.exe -m evaluation.run_rag
+.\.venv\Scripts\python.exe -m evaluation.record_baselines --all
+.\.venv\Scripts\python.exe -m evaluation.paper.generate_figures
 ```
 
-The evaluator reports hit@6, MRR@6, precision@6, recall@6, and F1@6 per search mode
-against expected PDF pages. The same harness is available as
-``python -m evaluation.run_retrieval``. Semantic/hybrid modes need the downloaded
-BGE-M3 model and a built index; the BM25 baseline above is not a general quality
-or compliance metric.
+CLI equivalent for page metrics:
 
-### Evaluation package
+```powershell
+.\.venv\Scripts\python.exe -m backend.app.eval_cli --modes bm25,semantic,hybrid
+```
 
-Offline **evaluation**, **validation**, and **experimentation** live under
-[`evaluation/`](evaluation/README.md). Read [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md)
-for what RAG includes (plain-text chunks, hybrid search, citation validation) and what
-it does not (OCR, structured tables, line-level Q&A index). **RAG** is retrieve →
-generate → validate (`backend/app/ai.py`); **CAG** here is the optional context layer
-on verified output (`backend/app/cag.py`, same Ollama model as RAG).
+**Recorded LODR pilot (single document, k = 6):** BM25 hit@6 **0.833**; semantic and hybrid hit@6 **1.000** on the archived run—see `RESULTS.md` for full tables and commit references.
 
-| Command | Purpose |
-| --- | --- |
-| `python -m evaluation.run_retrieval` | Page retrieval metrics (hit/MRR/P/R/F1@k) |
-| `python -m evaluation.run_validation` | Batch citation/schema fixtures |
-| `python -m evaluation.run_rag` | Mock RAG + CAG smoke (no live Ollama) |
-| `python -m evaluation.run_experiment evaluation/experiments/rag_qa_mock.yaml` | Multi-step offline sweep |
+---
 
-Schemas: `evaluation/schemas/`. **Measured values:** [`evaluation/RESULTS.md`](evaluation/RESULTS.md).
-Run artifacts: `evaluation/reports/` (gitignored). Architecture doc: [`docs/SOLUTION_AND_EVALUATION.md`](docs/SOLUTION_AND_EVALUATION.md).
-Future generation gold sets: `datasets/eval/rag/`.
+## Deployment
 
-## Tests
+The repository includes a **Vercel** multi-service layout (`vercel.json`): FastAPI backend and Vite frontend with `/api` rewrites.
 
-Run the backend suite from the repository root:
+Set at minimum on the host:
+
+- `COPILOT_JWT_SECRET`  
+- Durable storage strategy for SQLite/Chroma if you move beyond ephemeral demo (not production-ready as shipped)
+
+Generation still depends on an **Ollama** (or compatible) endpoint reachable from the backend via `OLLAMA_URL`. Local development remains the primary path for full RAG with a laptop-hosted model.
+
+---
+
+## Testing
 
 ```powershell
 $env:PYTEST_DISABLE_PLUGIN_AUTOLOAD = "1"
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Tests use temporary databases, synthetic documents, deterministic test embeddings,
-and mocked model/network responses; they do not require live AI or publisher access.
-The frontend unit tests and production type-check/build are run with the commands in
-**Frontend development**.
+```powershell
+Set-Location frontend\app
+npm test
+```
 
-## Project structure
+Tests use temporary databases, synthetic documents, deterministic embeddings where applicable, and mocked network/LLM unless noted. Passing tests do not establish real-world legal accuracy or production security.
 
-- `backend/app/` — API, document store/import, retrieval and indexing, AI workflows,
-  CAG context layer, version comparison, crawler, and evaluation CLI shims.
-- `frontend/app/src/` — React pages, shared UI, API client, and client-side tests.
-- `frontend/app/dist/` — committed frontend build served by the backend.
-- `datasets/` — official-source registry, evaluation question set, bundled evaluation
-  PDF, and dataset notes.
-- `evaluation/` — evaluation, validation, and experiment scaffolding, schemas, and reports.
-- `tests/` — backend tests and synthetic-only fixtures.
-- `data/` — local database, downloaded model, index, and reports; generated at runtime
-  and excluded from version control.
+Manual notes: [`TEST_REPORT.md`](TEST_REPORT.md).
 
-## Limitations and future scope
+---
 
-This is a local development prototype, not a production compliance platform. It has no
-real identity provider, role provisioning, automated regulatory refresh, OCR, reliable
-table extraction, database migration framework, approval/rejection workflow, checklist
-tracking, or report export. Search uses fixed 1,200-character windows that may split
-words. Retrieved excerpts can miss relevant clauses, and PDF text extraction may not
-preserve complex layouts. AI jobs run one at a time in server memory; in-progress jobs
-are lost on restart. Automated tests do not establish real-world model quality or legal
-accuracy.
+## Repository layout
 
-Practical next steps include production identity and authorization, schema migrations,
-durable job processing, reviewer approval and export, improved OCR/table handling, and
-monitored regulatory-source updates. Commercially, possible future models include
-per-seat or organization subscriptions, private/on-premise deployments, and paid
-document-review services. These are product hypotheses, not current billing, customer
-traction, or validated market demand. The current value proposition is a local,
-inspectable evidence trail that can reduce manual document searching and help teams
-prepare faster, better-grounded reviews.
+```
+backend/app/           API, auth, store, retrieval, AI, index CLI, ingest
+frontend/app/          React application (src/) and production build (dist/)
+datasets/              Official sources registry, evaluation datasets, bundled PDFs
+evaluation/            Harnesses, baselines, paper figures, JSON schemas
+docs/                  Solution and evaluation narrative
+tests/                 Backend tests and synthetic fixtures
+data/                  Local corpus, Chroma, models (generated, not committed)
+```
+
+---
+
+## Limitations
+
+- **Prototype** for research and controlled review—not a regulated compliance product.  
+- **PDF text only**; scanned documents and complex layouts may degrade recall.  
+- **Fixed-size chunks** may split clauses and qualifications.  
+- **Retriever scores** are ranking signals, not compliance probabilities.  
+- **Jobs** run in-process; in-flight work is lost on restart.  
+- **Identity and tenancy** are simplified compared to enterprise requirements.  
+
+Always validate outcomes against official publications and internal policies before operational decisions.
+
+---
+
+## Further reading
+
+| Document | Topic |
+| --- | --- |
+| [`datasets/README.md`](datasets/README.md) | Import limits, crawler, evaluation data |
+| [`evaluation/README.md`](evaluation/README.md) | CLI entrypoints, RAG vs context layer |
+| [`evaluation/ARCHITECTURE.md`](evaluation/ARCHITECTURE.md) | Ingestion, chunking, prompt assembly |
+| [`docs/SOLUTION_AND_EVALUATION.md`](docs/SOLUTION_AND_EVALUATION.md) | ML stack summary |
+| [`evaluation/paper/PAPER_METRICS.md`](evaluation/paper/PAPER_METRICS.md) | Manuscript metrics and figures |
+
+---
+
+## Contributors
+
+Compliance Copilot — Pimpri Chinchwad College of Engineering, Pune, Maharashtra, India.
+
+*Authors: Sonal Gore, Neha Chaudhari, Kalyani Patil, Nidhi Devare (and collaborators as listed in project submissions).*
+
+---
+
+## License
+
+Specify project license in `LICENSE` when adopted for public distribution.
